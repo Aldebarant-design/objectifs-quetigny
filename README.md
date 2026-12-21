@@ -61,12 +61,13 @@ Les données sont des documents `collection/id` en JSON :
 
 `collecte-quetigny.user.js` s'exécute sur `swappyv2.cigusto.com`, dans le Chrome de James :
 
-- toutes les 2 minutes de 9h à 21h : CA du jour ;
-- toutes les heures : collecte complète d'hier et d'aujourd'hui (Vigie, stratégie, IDV, journal des ventes du magasin 267) ;
-- un seul onglet « leader » travaille, un voyant en bas à gauche montre l'état ;
-- la clé d'envoi n'est pas dans le fichier : elle est lue dans le `localStorage` (`cigusto_jeton`) de Swappy.
+- De 9 h à 21 h, un seul onglet vérifie toutes les 15 secondes le CA TTC réel et le nombre de tickets du magasin 267 dans la Vigie.
+- Au premier relevé de la journée puis à chaque changement, le script collecte les détails (stratégie, IDV, vendeurs et journal du magasin) et envoie les chiffres. Il réessaie si le serveur ne confirme pas l'envoi. Une ligne absente de la Vigie ne remet pas les chiffres à zéro.
+- Un rattrapage horaire complète les données du jour et de la veille. Le voyant « Objectifs » en bas à gauche de Swappy indique l'état de la collecte. La clé reste dans le `localStorage` de Swappy.
 
-Le script se met à jour tout seul depuis GitHub Pages (`@updateURL`). Il s'arrête si l'onglet recharge ou si le PC se met en veille.
+Le [script de collecte](https://aldebarant-design.github.io/objectifs-quetigny/collecte-quetigny.user.js) se met à jour via Tampermonkey (`@updateURL`). Après une mise à jour, recharger Swappy. Garder la session ouverte sur le PC configuré et le PC éveillé. Chrome peut ralentir ou suspendre les onglets en arrière-plan.
+
+Le site connecté et visible relit les données 15 secondes après la réponse précédente de 9 h à 21 h, toutes les deux minutes en dehors de cette plage et au retour sur l'onglet. La progression et le reste à faire sont recalculés à partir des budgets définis dans les réglages. L'heure indiquée correspond au dernier envoi reçu, pas à la dernière consultation de la Vigie.
 
 ## Mettre à jour et publier
 
