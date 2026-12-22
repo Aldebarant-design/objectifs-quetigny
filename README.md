@@ -10,7 +10,8 @@ Lien de l'équipe : https://aldebarant-design.github.io/objectifs-quetigny/
 
 | Fichier | Rôle |
 |---|---|
-| `index.html` | Le site entier (HTML, CSS et JavaScript dans un seul fichier). C'est la **version unique** : la même page est publiée par GitHub Pages et collée telle quelle dans l'appli Apps Script (fichier `Index.html`). |
+| `index.html` | Page « Ce site n'est plus disponible » (ancienne adresse fermée le 22/12 à la demande de James). |
+| `v2/index.html` | Le site entier (HTML, CSS et JavaScript dans un seul fichier). C'est la **version unique** : la même page est publiée par GitHub Pages et collée telle quelle dans l'appli Apps Script (fichier `Index.html`). |
 | `boutique.js` | Décor illustré de la boutique (fond d'écran et fenêtre « décor »). Indépendant des données. |
 | `boutique.png` | Image utilisée par `boutique.js`. |
 | `collecte-quetigny.user.js` | Script Tampermonkey qui tourne dans l'onglet Swappy de James et envoie les chiffres au serveur. |
@@ -31,7 +32,7 @@ index.html (GitHub Pages ou Apps Script) ── POST {api, args} ──┘
 
 ### Le serveur (Apps Script)
 
-- L'adresse `/exec` de l'appli est dans la constante `API_URL` d'`index.html`.
+- L'adresse `/exec` de l'appli est dans la constante `API_URL` de `v2/index.html`.
 - La page appelle le serveur avec `run(nom, ...args)` : dans Apps Script elle passe par `google.script.run`, sur GitHub Pages par un `fetch` POST `{api, args}`.
 - Fonctions appelées par la page : `startKey`, `verifyKey` (connexion), `getAll` (lecture de toutes les données), `setDoc`, `delDoc` (écriture), `unlock` (déverrouillage des primes), `logout`, `logoutAll`, `createKey`, `listKeys`, `delKey`, `getAcces`, `setAcces`, `setCodes` (réglages réservés à James).
 - Sans session valide, le serveur refuse tout.
@@ -71,9 +72,9 @@ Le site connecté et visible relit les données 15 secondes après la réponse p
 
 ## Mettre à jour et publier
 
-1. Modifier `index.html` (ou les autres fichiers), puis commit et push sur `main`.
+1. Modifier `v2/index.html` (ou les autres fichiers), puis commit et push sur `main`.
 2. GitHub Pages publie la branche `main` à la racine. Compter environ 10 minutes de cache avant de voir la nouvelle version.
-3. Recopier le même `index.html` dans le fichier `Index.html` de l'appli Apps Script, enregistrer, puis **Gérer les déploiements › Modifier › Nouvelle version**. Sans cette étape, le lien Google garde l'ancienne page.
+3. Recopier le même `v2/index.html` dans le fichier `Index.html` de l'appli Apps Script, enregistrer, puis **Gérer les déploiements › Modifier › Nouvelle version**. Sans cette étape, le lien Google garde l'ancienne page.
 4. Si `Code.gs` change (dans l'éditeur Apps Script uniquement), redéployer aussi une nouvelle version.
 
 Avant chaque push, relire le diff : aucun chiffre, aucun jeton, aucune adresse mail, aucun code.
