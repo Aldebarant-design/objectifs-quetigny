@@ -369,6 +369,7 @@ main{max-width:calc(1140px + 8vw)}
  .top{padding-right:calc(max(4vw,14px,(100% - 1140px)/2) + 104px)}}
 @media(max-width:600px){.top .brand{padding-right:62px}}
 .chron .kicker{color:var(--trace)}
+.ptab{width:100%;table-layout:fixed}.ptab td,.ptab th{white-space:normal;overflow-wrap:break-word;vertical-align:top}.pdet .ptab td:first-child{width:44%}.pdet .ptab td:last-child{text-align:right}.pdet summary{cursor:pointer;padding:4px 0}
 </style>
 </head>
 <body>
@@ -1023,13 +1024,29 @@ function tabPrimes(){const days=monthDays();const ld=lastData();const P=CFG.prim
   <div class="grid" style="margin-top:14px">${rows.map(r=>`<div class="card"><h3>${esc(r.w==='josephine'&&CFG.joseHugo?'Joséphine':PEOPLE.find(p=>p.k===r.w).n)}</h3>
     <div class="big" style="font-size:38px">${eur(r.a.gu,2)}</div><div class="mut">acquis au ${fd(ld)} sur ${eur(r.a.ca)} de CA (${num(r.taux*100,2)} %)</div>
     ${r.w!=='hugo'?`<p style="margin:10px 0 0">Estimation guelte fin de mois : <b>${eur(r.proj,2)}</b></p>`:''}
-    ${r.w!=='hugo'?(()=>{const sd=+CFG.pmSeuil||0,mt=+P.bonusPM||0,ok=r.a.pm>=sd;return `<p style="margin:8px 0 0">Prime panier moyen : PM <b>${eur(r.a.pm,2)}</b> pour ${eur(sd,2)} → ${ok?`<span class="ok">✓ ${mt?eur(mt):'atteinte'}</span>`:`<span class="bad">manque ${eur(sd-r.a.pm,2)} par ticket</span>`}${mt?'':' <span class="mut">(montant à saisir dans Réglages)</span>'}</p>`})():''}
+    ${primeDetail(r.w)}
     ${idvBar(r.a.idv)}
     <p class="note">100 € de plus en Bleu = ${eur(2.2,2)} de guelte, contre ${eur(.5,2)} en Rouge.</p></div>`).join('')}</div>
   <div class="row" style="margin-top:12px"><button class="btn ghost" data-lockall="1">Verrouiller</button>${boss?'':'<span class="mut">Tu vois seulement ta prime.</span>'}</div>
   ${boss?'':'<!--'}<div class="card" style="margin-top:14px"><h3>Magasin</h3><p>Guelte totale à date : <b>${eur(m.gu,2)}</b> · taux moyen ${m.ca?num(m.gu/m.ca*100,2):0} %</p>${idvBar(m.idv)}
    <p class="note">La guelte s'acquiert à chaque vente et se calcule sur le mois clos. Pour l'augmenter : orienter vers les références Bleu (2,2 %) et Vert (1,3 %).</p></div>${boss?'':'-->'}
-  ${anyP?`<div class="card" style="margin-top:14px"><h3>Prime sur paliers (barème saisi dans Réglages)</h3><ul class="list">${PAL.map(p=>{const v=validation('magasin',p.p);return `<li><span class="dot" style="background:${p.c}"></span>${num(p.p*100)} % : ${eur(+P[p.k]||0)} · ${v?(v.deja?'<span class="ok">validé le '+fd(v.d)+'</span>':'validé vers le '+fd(v.d)):'<span class="bad">pas atteint au rythme actuel</span>'}</li>`}).join('')}</ul></div>`:''}`}
+  ${anyP?`<div class="card" style="margin-top:14px"><h3>Barème de la prime chiffre d'affaires (brut)</h3><p class="mut">Calculé sur le CA du magasin par rapport à l'objectif du mois. Seul le palier le plus haut atteint compte.</p><table class="ptab"><thead><tr><th>Palier</th><th>Vendeur</th><th>Resp.</th><th>Où on en est</th></tr></thead><tbody>${PAL.map(p=>{const v=validation('magasin',p.p);return `<tr><td><span class="dot" style="background:${p.c}"></span>${num(p.p*100)} %</td><td>${eur(+P[p.k]||0)}</td><td>${eur((+P[p.k]||0)*respMult())}</td><td>${v?(v.deja?'<span class="ok">validé le '+fd(v.d)+'</span>':'vers le '+fd(v.d)):'<span class="bad">pas atteint au rythme actuel</span>'}</td></tr>`}).join('')}</tbody></table><p class="note">Prime panier moyen : ${eur(+P.bonusPM||0)} brut si le panier moyen du mois atteint ${eur(pmSeuil(),2)}. Elle n'est pas doublée pour le responsable.</p></div>`:''}`}
+const respMult=()=>+CFG.primes.respMult||1;
+const pmSeuil=()=>+CFG.pmSeuil||+(CFG.obj&&CFG.obj.pm)||0;
+function primeDetail(w){const P=CFG.primes,days=monthDays(),{done,total,proj}=projection('magasin');
+  const mult=w==='james'?respMult():1,pal=r=>PAL.filter(p=>r>=p.p-1e-9).pop();
+  const rN=total?done/total:0,rP=total?Math.max(done,proj)/total:0,pN=pal(rN),pP=pal(rP);
+  const caN=pN?(+P[pN.k]||0)*mult:0,caP=pP?(+P[pP.k]||0)*mult:0;
+  const a=agg(w,days),sd=pmSeuil(),mt=+P.bonusPM||0,ok=sd>0&&a.pm>=sd,pm=ok?mt:0;
+  const lab=x=>x?num(x.p*100)+' %':'aucun palier';
+  return `<details class="pdet" style="margin-top:10px" open><summary><b>Détail de la prime (brut)</b></summary><table class="ptab"><tbody>
+   <tr><td>CA du magasin</td><td>${eur(done)} sur ${eur(total)} · <b class="${cls(rN)}">${pct(rN)}</b></td></tr>
+   <tr><td>Prime CA à date${mult>1?' (responsable ×'+num(mult)+')':''}</td><td>${lab(pN)} → <b>${eur(caN)}</b></td></tr>
+   <tr><td>Prime CA estimée fin de mois</td><td>${lab(pP)} (${pct(rP)}) → <b>${eur(caP)}</b></td></tr>
+   <tr><td>Prime panier moyen</td><td>PM ${eur(a.pm,2)} pour ${eur(sd,2)} → ${ok?`<b class="ok">${eur(mt)}</b>`:`<span class="bad">0 €, manque ${eur(Math.max(0,sd-a.pm),2)} par ticket</span>`}</td></tr>
+   <tr><td><b>Total à date</b></td><td><b>${eur(caN+pm)}</b></td></tr>
+   <tr><td><b>Total estimé fin de mois</b></td><td><b>${eur(caP+pm)}</b></td></tr>
+  </tbody></table></details>`}
 function tabAvis(){const days=monthDays();const tot=avisCount('magasin',days);const ob=+CFG.avisObj||0;const ld=lastData();const el=days.filter(d=>d<=iso(new Date())&&isOpen(d)).length;const od=ob*el/days.filter(isOpen).length;
   const per=['james','yohann'].map(w=>({w,n:avisCount(w,days)}));const list=AVIS.filter(x=>days.includes(x.d)).sort((a,b)=>b.d.localeCompare(a.d)||(b.t||0)-(a.t||0));
   return `${turboAvis(tot,od)}<div class="grid"><div class="card"><h2>Avis Google du mois</h2>${GOOG.note?`<p class="mut" style="margin:-6px 0 8px">Fiche Google : <b>${num(GOOG.note,1)} ★</b> · ${GOOG.total} avis au total (relevé ${esc(GOOG.maj||'')})</p>`:''}<div class="big">${tot}</div><div class="mut">objectif ${ob} · à date ${num(od,1)} · <b class="${cls(od?tot/od:0)}">${od?pct(tot/od):'–'}</b></div>
@@ -1103,7 +1120,7 @@ function tabNews(){const sel=NEWS.filter(n=>n.sel!==false);
    <pre class="mail" id="mtxt2">${esc(mailText(sel,st.mk!==false))}</pre>
    <div class="row"><button class="btn" id="mcopy">Copier le texte</button><button class="btn ghost" id="mdraft">Ouvrir dans ma messagerie</button></div><p class="note" id="mstat" role="status">Les chiffres sont donnés sans citer de pourcentage de coefficient. Le brouillon s'ouvre dans ton Gmail, tu ajoutes les destinataires et tu l'envoies.</p></div></div>`}
 function tabReglages(){if(!UNL.has('james'))return lockCard('james','Réglages réservés à James');const C=CFG;const f=(id,v,l,step='any')=>`<label for="${id}">${l}</label><input type="number" inputmode="decimal" step="${step}" id="${id}" value="${v}">`;
-  return `<form id="freg"><div class="grid"><div class="card"><h2>Prime sur paliers et avis</h2>${PAL.map(p=>f('pr_'+p.k,C.primes[p.k],'Prime au palier '+num(p.p*100)+' % (€)')).join('')}${f('pr_bonusPM',C.primes.bonusPM,'Prime panier moyen (€ / mois)')}${f('pmSeuil',C.pmSeuil,'Seuil de panier moyen pour la prime (€)')}${f('pr_bonusPacks',C.primes.bonusPacks,'Bonus packs atteints (€)')}${f('pr_bonusMarge',C.primes.bonusMarge,'Bonus marge atteinte (€)')}
+  return `<form id="freg"><div class="grid"><div class="card"><h2>Prime sur paliers et avis</h2>${PAL.map(p=>f('pr_'+p.k,C.primes[p.k],'Prime au palier '+num(p.p*100)+' % (€)')).join('')}${f('pr_respMult',C.primes.respMult||1,'Multiplicateur du responsable sur la prime CA (ex. 2)')}${f('pr_bonusPM',C.primes.bonusPM,'Prime panier moyen (€ / mois)')}${f('pmSeuil',C.pmSeuil,'Seuil de panier moyen pour la prime (€)')}${f('pr_bonusPacks',C.primes.bonusPacks,'Bonus packs atteints (€)')}${f('pr_bonusMarge',C.primes.bonusMarge,'Bonus marge atteinte (€)')}
    <label for="pbase">Palier calculé sur</label><select id="pbase"><option value="magasin" ${C.primeBase==='magasin'?'selected':''}>CA du magasin</option><option value="individuel" ${C.primeBase!=='magasin'?'selected':''}>CA de chaque vendeur</option></select>
    <p class="note">La guelte IDV est calculée automatiquement. Ces montants ne servent que si tu as aussi une prime sur paliers (laisse 0 sinon).</p>${f('avisObj',C.avisObj,'Objectif avis Google / mois',1)}</div>
   <div class="card"><h2>Équipe</h2>${f('h_james',C.heures.james,'Heures James / semaine')}${f('h_yohann',C.heures.yohann,'Heures Yohann / semaine')}
@@ -1210,7 +1227,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
     btn.disabled=true;stx.textContent='Création…';GDB.createKey(e,fin?'visiteur':w,fin?0:+dv,u).then(r=>{if(!r||!r.key)throw 0;stx.innerHTML='Clé pour '+esc(e)+' : <b style="font-size:20px;letter-spacing:2px">'+esc(r.key)+'</b> (donne-la toi-même).';$('#ivmail').value='';cp.dataset.link=r.key;cp.hidden=false;aclLoad()}).catch(x=>{stx.textContent=/session/.test(String(x&&x.message))?'Refusé : reconnecte-toi.':'Création impossible, réessaie dans un instant.'}).finally(()=>{btn.disabled=false});return}
   if(f.id==='favis'){const n={id:'a'+Date.now(),d:$('#ad').value||iso(new Date()),qui:$('#aq').value,note:+$('#an').value,texte:$('#ax').value.trim(),t:Date.now()};AVIS.push(n);render();dbSet('avis/'+n.id,n)}
   if(f.id==='fmis'){const n={id:'m'+Date.now(),texte:$('#mtxt').value.trim(),qui:$('#mqui').value,fait:false,t:Date.now()};if(!n.texte)return;MISSIONS.push(n);render();dbSet('missions/'+n.id,n)}
-  if(f.id==='freg'){const v=id=>+$('#'+id).value;for(const p of PAL)CFG.primes[p.k]=v('pr_'+p.k);CFG.primes.bonusPM=v('pr_bonusPM');CFG.primes.bonusPacks=v('pr_bonusPacks');CFG.primes.bonusMarge=v('pr_bonusMarge');
+  if(f.id==='freg'){const v=id=>+$('#'+id).value;for(const p of PAL)CFG.primes[p.k]=v('pr_'+p.k);CFG.primes.bonusPM=v('pr_bonusPM');CFG.primes.respMult=v('pr_respMult')||1;CFG.primes.bonusPacks=v('pr_bonusPacks');CFG.primes.bonusMarge=v('pr_bonusMarge');
     CFG.primeBase=$('#pbase').value;CFG.avisObj=v('avisObj');CFG.pmSeuil=v('pmSeuil');for(const k of ['james','yohann'])CFG.heures[k]=v('h_'+k);CFG.joseHugo=$('#jh').checked;CFG.joseDepuis=$('#jd').value||CFG.joseDepuis;
     for(const k of Object.keys(CFG.obj))CFG.obj[k]=v('o_'+k);dbSet('reglages/config',CFG).then(ok=>{render();const r=$('#rstat');if(r)r.textContent=ok?'Enregistré.':'Enregistré sur cet écran seulement (base indisponible).'})}
 });
