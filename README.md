@@ -2,7 +2,7 @@
 
 Site de suivi des objectifs de la boutique Cigusto de Dijon Quetigny : chiffre d'affaires du jour, de la semaine et du mois comparé aux objectifs, objectifs par vendeur, primes (guelte IDV), avis Google, planning, routine et chronique automatique.
 
-Lien de l'équipe : https://aldebarant-design.github.io/objectifs-quetigny/
+Pour vérifier le site de l'équipe, tester la page `v2/index.html` et ses ressources dans `v2/`. L'ancienne adresse à la racine doit continuer à afficher « Ce site n'est plus disponible ».
 
 > ⚠️ Ce dépôt est **public**. Il ne doit contenir aucun chiffre du magasin, aucun jeton, aucun code ni identifiant. Toutes les données viennent du serveur, après connexion. Voir [AGENTS.md](AGENTS.md).
 
@@ -12,8 +12,8 @@ Lien de l'équipe : https://aldebarant-design.github.io/objectifs-quetigny/
 |---|---|
 | `index.html` | Page « Ce site n'est plus disponible » (ancienne adresse fermée le 22/12 à la demande de James). |
 | `v2/index.html` | Le site entier (HTML, CSS et JavaScript dans un seul fichier). C'est la **version unique** : la même page est publiée par GitHub Pages et collée telle quelle dans l'appli Apps Script (fichier `Index.html`). |
-| `boutique.js` | Décor illustré de la boutique (fond d'écran et fenêtre « décor »). Indépendant des données. |
-| `boutique.png` | Image utilisée par `boutique.js`. |
+| `v2/boutique.js` | Décor illustré de la boutique (fond d'écran et fenêtre « décor »). Indépendant des données. |
+| `v2/boutique.png` | Image utilisée par `v2/boutique.js`. |
 | `collecte-quetigny.user.js` | Script Tampermonkey qui tourne dans l'onglet Swappy de James et envoie les chiffres au serveur. |
 
 Le code serveur (`Code.gs`, Google Apps Script) **n'est pas dans ce dépôt**. Il vit uniquement dans l'éditeur Apps Script du compte Google de James.
@@ -27,7 +27,7 @@ Swappy V2 (onglet ouvert dans le Chrome de James)
                                       Google Apps Script (Code.gs)
                                       données rangées dans les propriétés du script
                                                        ▲
-index.html (GitHub Pages ou Apps Script) ── POST {api, args} ──┘
+v2/index.html (GitHub Pages ou Apps Script) ── POST {api, args} ──┘
 ```
 
 ### Le serveur (Apps Script)
