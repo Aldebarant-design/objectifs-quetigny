@@ -57,6 +57,7 @@ Les données sont des documents `collection/id` en JSON :
 | `reglages/acces`, `reglages/codes` | Accès et codes hachés. Jamais renvoyés à la page. |
 | `histo/AAAA-MM` | Chiffres mensuels par vendeur (onglet « Qui vend quoi »). |
 | `nouveautes/*`, `avis/*`, `routine/*` | Nouveautés produits, avis Google, routine de la boutique. |
+| `clients/*` | Fiches du « Suivi clients » (besoins, choix, budget, accord de relance signé, dates de relance). Données personnelles : le serveur ne renvoie à chaque vendeur que ses propres fiches (James voit tout) et n'enregistre téléphone/e-mail qu'avec l'accord du client. Ne jamais les copier ailleurs. |
 
 ### La collecte (Tampermonkey)
 
