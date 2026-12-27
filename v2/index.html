@@ -1225,7 +1225,7 @@ addEventListener('resize',()=>{if($('#roam'))roamPos()});
   document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
   document.addEventListener('keydown',e=>{if(e.target.id==='rfig'&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();RO.pin=true;roamWalk(RO.x+(e.key==='ArrowLeft'?-80:80))}})})();
 function render(anim){TB=null;ANIM=!!anim&&!RM.matches;CH={};header();const m=$('#main');ro.disconnect();clearTimeout(NAVT);const dir=DIR;DIR=0;m.classList.remove('leave','dir-l','dir-r');
-  const ready=Object.keys(DATA.days).length>0||['reglages','news','planning','avis'].includes(st.tab);
+  const ready=Object.keys(DATA.days).length>0||['reglages','news','planning','avis'].includes(st.tab)||(st.tab==='clients'&&GDB.hasCode());
   m.innerHTML=ready?({auj:tabAuj,bord:tabBord,chron:tabChron,objectifs:tabObjectifs,primes:tabPrimes,avis:tabAvis,equipe:tabEquipe,planning:tabPlanning,news:tabNews,clients:tabClients,reglages:tabReglages})[st.tab]():'<div class="card skel" aria-busy="true"><p>Chargement des chiffres…</p></div>';
   m.setAttribute('aria-labelledby','tab-'+st.tab);m.classList.remove('enter');
   if(ANIM){void m.offsetWidth;m.classList.add('enter');if(dir)m.classList.add('dir-'+(dir>0?'r':'l'));const cs=m.querySelectorAll('.chart');cs.forEach(c=>c.classList.add('anim'));setTimeout(()=>cs.forEach(c=>c.classList.remove('anim')),2000);countUp()}
@@ -1249,7 +1249,15 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button,inp
   else if(d.cdel){const id=d.cdel,x=CLIENTS.find(n=>n.id===id);if(!x)return;CLIENTS=CLIENTS.filter(n=>n.id!==id);if(EDITC===id)EDITC=null;render();undoable(d.stop?'Fiche effacée (STOP du client)':'Fiche supprimée',()=>dbDel('clients/'+id),()=>{CLIENTS.push(x);CLIENTS.sort((a,b)=>(b.t||0)-(a.t||0))})}
   else if(d.cedit){EDITC=d.cedit;render();const f=$('#fcli');if(f){f.closest('details').open=true;f.scrollIntoView({block:'start',behavior:RM.matches?'auto':'smooth'})}}
   else if(d.cnew){EDITC=null;render();const f=$('#fcli');if(f){f.closest('details').open=true;$('#c_nom').focus()}}
-  else if(d.ralert){$('#relAlert')?.remove();if(d.ralert==='go'&&st.tab!=='clients'){st.tab='clients';history.replaceState(null,'','#clients');render(true)}}
+  else if(d.ralert){
+    $('#relAlert')?.remove();
+    if(d.ralert==='go'&&GDB.hasCode()&&$('#gate').hidden){
+      $('#choose').hidden=true;
+      if(st.tab!=='clients'){st.tab='clients';history.replaceState(null,'','#clients');render(true)}
+      else roamVis();
+      window.scrollTo(0,0);
+    }
+  }
   else if(d.tab){if(d.tab===st.tab&&b.getAttribute('role')==='tab')return;const ti=k=>TABS.findIndex(t=>t.k===k),dr=Math.sign(ti(d.tab)-ti(st.tab));nav(()=>{st.tab=d.tab;history.replaceState(null,'','#'+d.tab)},dr)}
   else if(d.aday){const dr=d.aday>audDay()?1:d.aday<audDay()?-1:0;if(!dr&&st.per==='jour')return;nav(()=>{st.aday=d.aday;if(st.per==='mois')st.per='jour'},dr)}
   else if(d.awho){if(st.who!==d.awho)nav(()=>{st.who=d.awho},0)}
@@ -1316,7 +1324,10 @@ const afterIntro=cb=>INTRO.done?cb():INTRO.cbs.push(cb);
 function endIntro(){if(INTRO.done)return;INTRO.done=true;const el=$('#intro');if(!el)return;el.classList.add('out');setTimeout(()=>{el.hidden=true;INTRO.cbs.splice(0).forEach(f=>f());roamWake()},RM.matches?0:550)}
 $('#intro').addEventListener('pointerdown',endIntro);addEventListener('keydown',endIntro,{once:true});setTimeout(endIntro,RM.matches?700:2600);
 function openGate(){$('#gate').hidden=false;afterIntro(()=>{const p=$('#gstep2').hidden?$('#gkey'):$('#gcode');if(p&&matchMedia('(pointer:fine)').matches)p.focus()})}
-window.onSessionLost=()=>{UNL.clear();window.__GU={};DATA={gen:'',days:{}};$('#choose').hidden=true;$('#main').innerHTML='';$('#gstep2').hidden=true;$('#gstep1').hidden=false;$('#gbtn').textContent='Recevoir mon code';openGate();roamVis()};
+window.onSessionLost=()=>{
+  CLIENTS=[];EDITC=null;$('#relAlert')?.remove();
+  UNL.clear();window.__GU={};DATA={gen:'',days:{}};$('#choose').hidden=true;$('#main').innerHTML='';$('#gstep2').hidden=true;$('#gstep1').hidden=false;$('#gbtn').textContent='Recevoir mon code';openGate();roamVis()
+};
 const INV=(()=>{try{const u=new URL(location.href),i=u.searchParams.get('cle'),o=u.searchParams.get('invite');if(i||o){u.searchParams.delete('cle');u.searchParams.delete('invite');history.replaceState(null,'',u.pathname+u.search+u.hash)}return {cle:i,old:!!o}}catch(e){return {}}})();
 if(INV.cle)$('#gkey').value=INV.cle;
 if(INV.old&&!(window.GDB&&GDB.hasCode())){openGate();$('#gmsg').textContent='Les liens d\'invitation sont remplacés par des clés d\'accès : demande ta clé à James.';roamVis()}
@@ -1324,7 +1335,11 @@ else if(window.GDB&&GDB.hasCode()){GDB.resume().then(ok=>{if(ok)$('#choose').hid
 (async()=>{try{DB=window.GDB||await claude.use('db')}catch(e){DB=null}if(!DB)return;
   // Les ventes et leur horodatage arrivent ensemble. Un seul rendu, sans effacer une saisie.
   let queued=false;
-  $('#main').addEventListener('input',e=>{if(e.target.id==='csearch'){const q=e.target.value.trim().toLowerCase();document.querySelectorAll('#clist li').forEach(li=>{li.hidden=!!q&&!li.dataset.q.includes(q)});return}if(e.target.form)e.target.form.dataset.editing='1'});
+  function filterClients(field){
+    const q=field.value.trim().toLowerCase();
+    document.querySelectorAll('#clist li').forEach(li=>{li.hidden=!!q&&!li.dataset.q.includes(q)});
+  }
+  $('#main').addEventListener('input',e=>{if(e.target.id==='csearch')return filterClients(e.target);if(e.target.form)e.target.form.dataset.editing='1'});
   function refresh(){
     if(queued)return;
     queued=true;
@@ -1332,7 +1347,14 @@ else if(window.GDB&&GDB.hasCode()){GDB.resume().then(ok=>{if(ok)$('#choose').hid
       queued=false;
       if(!GDB.hasCode())return;
       if($('#main form[data-editing]')||$('#main form:focus-within')){header();return}
+      const search=$('#csearch'),focused=search&&document.activeElement===search;
       render();
+      const field=$('#csearch');
+      if(search&&field){
+        field.value=search.value;
+        filterClients(field);
+        if(focused){field.focus({preventScroll:true});field.setSelectionRange(search.selectionStart,search.selectionEnd)}
+      }
     });
   }
   const col=(name,cb)=>{try{DB.collection(name).onSnapshot(s=>cb(s.docs.map(d=>d.data())),()=>{})}catch(e){}};
