@@ -582,9 +582,11 @@ function sales(who,ds){const D=DATA.days[ds];if(!D)return null;
   return D.v[id]||null}
 const PK={James:'james',Yohann:'yohann',Aabir:'aabir','Joséphine':'josephine'};
 function planHours(ds){if(!PLAN||!PLAN.debut||!PLAN.jours)return null;const i=Math.round((pd(ds)-pd(PLAN.debut))/864e5);if(i<0||i>6)return null;const row=PLAN.jours[i];if(!row)return null;const h={};(PLAN.equipe||[]).forEach((n,j)=>{const k=PK[n]||String(n).toLowerCase();h[k]=row[j]&&row[j][1]!=='X'?(+row[j][2]||0):0});return h}
-function shareDay(who,ds){if(who==='magasin')return 1;if(who==='hugo')return 0;const h=planHours(ds);if(h){const t=VEND.reduce((s,k)=>s+(h[k]||0),0);if(t>0)return (h[who]||0)/t}return share(who)}
+function shareDay(who,ds){if(who==='magasin')return 1;if(who==='hugo')return 0;const h=planHours(ds);if(h){if(!actif(who,ds))return 0;const t=VEND.reduce((s,k)=>s+(actif(k,ds)?h[k]||0:0),0);if(t>0)return (h[who]||0)/t}return share(who,ds)}
 const bud=(who,days,w)=>days.reduce((s,d)=>s+budget(d)*shareDay(who,d)*(w?w(d):1),0);
-const share=who=>{if(who==='magasin')return 1;if(who==='hugo')return 0;const h=CFG.heures,t=VEND.reduce((s,k)=>s+(+h[k]||0),0);return t?(h[who]||0)/t:0};
+/* une personne qui arrive (CFG.debut.<qui> = date) ne compte pas avant cette date */
+const actif=(k,ds)=>{const d=CFG.debut&&CFG.debut[k];return !d||(ds||monthDays().slice(-1)[0])>=d};
+const share=(who,ds)=>{if(who==='magasin')return 1;if(who==='hugo')return 0;const h=CFG.heures,t=VEND.reduce((s,k)=>s+(actif(k,ds)?+h[k]||0:0),0);return t&&actif(who,ds)?(+h[who]||0)/t:0};
 function agg(who,days){const a={ca:0,tk:0,mv:0,ht:0,rem:0,art:0,m10:0,m50:0,cf:0,gm:0,fsf:0,me:0,n1:0,nd:0,gu:0,idv:[0,0,0,0,0]};
   for(const ds of days){const s=sales(who,ds);if(!s)continue;a.nd++;
     for(const k of ['ca','tk','mv','rem','art','m10','m50','cf','gm','fsf','me','gu'])a[k]+=+s[k]||0;if(s.idv)s.idv.forEach((v,i)=>a.idv[i]+=+v||0);
