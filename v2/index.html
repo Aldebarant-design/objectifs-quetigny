@@ -551,12 +551,25 @@ const save=()=>{try{localStorage.setItem('suiviObj',JSON.stringify({who:st.who,p
 function monthDays(){const[y,m]=CFG.mois.split('-').map(Number);const n=new Date(y,m,0).getDate();const out=[];for(let d=1;d<=n;d++)out.push(iso(new Date(y,m-1,d)));return out}
 const isOpen=ds=>!CFG.ferme.includes(ds);
 const budget=ds=>{const i=pd(ds).getDate()-1;return isOpen(ds)?(+CFG.budgets[i]||0):0};
-const lastData=()=>{const today=iso(new Date());const ks=Object.keys(DATA.days).filter(k=>{const p=DATA.days[k].pos;return p&&(p.ca>0||p.tk>0||p.ca<0||k===today)}).sort();return ks[ks.length-1]||monthDays()[0]};
-function period(){const days=monthDays();const d=st.date||lastData();
+const lastData=(month='')=>{
+  const today=iso(new Date());
+  const ks=Object.keys(DATA.days).filter(k=>{
+    const p=DATA.days[k].pos;
+    return k.startsWith(month)&&p&&(p.ca>0||p.tk>0||p.ca<0||k===today);
+  }).sort();
+  return ks[ks.length-1]||(month&&today.startsWith(month)?today:monthDays()[0]);
+};
+// Swappy et les objectifs peuvent passer au mois suivant à des moments différents.
+function calendarDay(selected){
+  const days=monthDays();
+  return days.includes(selected)?selected:lastData(days[0].slice(0,7));
+}
+const monthLabel=()=>pd(monthDays()[0]).toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
+function period(){const days=monthDays();const d=calendarDay(st.date);
   if(st.per==='jour')return{days:[d],label:fd(d)};
   if(st.per==='semaine'){const x=pd(d);const dow=(x.getDay()+6)%7;const mon=new Date(x);mon.setDate(x.getDate()-dow);const list=[];for(let i=0;i<7;i++){const y=new Date(mon);y.setDate(mon.getDate()+i);const s=iso(y);if(days.includes(s))list.push(s)}
     return{days:list,label:'du '+fd(list[0])+' au '+fd(list[list.length-1])}}
-  const mn=pd(days[0]).toLocaleDateString('fr-FR',{month:'long',year:'numeric'});return{days,label:mn}}
+  return{days,label:monthLabel()}}
 
 /* ---------- Ventes d'une personne ---------- */
 const ID={james:'id2201',yohann:'id987',hugo:'id1506'};
@@ -650,7 +663,7 @@ function focusBlock(who,days,title,noLeg){const L=retards(who,days);const bad=L.
    <div class="card"><h3>${bad.length?'Où on est en retard':'Aucun retard'}</h3>${bad.length?`<ul class="rets">${bad.slice(0,5).map(x=>`<li class="lvl-${x.lv}"><span>${esc(x.n)}</span><b class="${x.lv}">${esc(x.txt)}</b></li>`).join('')}</ul>`:'<p class="note">Tous les indicateurs sont dans les clous ou en avance.</p>'}${noLeg?'':legend()}</div></div>`}
 const audDefault=()=>{const t=iso(new Date());return DATA.days[t]?t:lastData()};
 const audDays=()=>monthDays();
-const audDay=()=>{const L=audDays();return st.aday&&L.includes(st.aday)?st.aday:audDefault()};
+const audDay=()=>calendarDay(st.aday);
 function dayStrip(who,ds){const L=audDays();return `<div class="days" id="days" role="group" aria-label="Choisir un jour du mois">${L.map(d=>{const x=sales(who,d),v=x?+x.ca||0:0,o=objectives(who,[d]).ca,oh=d===lastData()?objectives(who,[d],wD(who)).ca:o,lv=(d>audDefault()?'fut ':'')+(st.per==='semaine'&&audPDays(ds).includes(d)?'inper ':'')+(d>audDefault()||!isOpen(d)||!(oh>0)?'':'lvl-'+cls(v/oh)),dt=pd(d);
   return `<button type="button" data-aday="${d}" aria-pressed="${d===ds}" class="${lv}" aria-label="${fd(d)}${d>audDefault()?(o>0?' : objectif '+eur(o):''):oh>0?' : '+eur(v)+' pour '+eur(o):''}"><small>${JOURS[dt.getDay()]}</small>${dt.getDate()}<i></i></button>`}).join('')}</div>`}
 /* ---------- Turbo, la mascotte : buste néon qui réagit au CA du jour et aux avis Google ---------- */
@@ -753,6 +766,12 @@ for(const type of ['pointerover','focusin','click'])document.addEventListener(ty
  const panel=document.querySelector('.lens');
  panel.querySelector('[aria-pressed=true]').focus({preventScroll:true});
 });
+function salesAfterMonth(){
+  const d=lastData(),days=monthDays();
+  if(d<=days[days.length-1])return '';
+  const a=agg(st.who,[d]),name=PEOPLE.find(p=>p.k===st.who).n;
+  return `<div class="alert" role="status">${esc(name)} · ${fd(d)} · <b>${a.nd?'CA '+eur(a.ca):'Aucune donnée'}</b>. Les objectifs affichés concernent ${monthLabel()}.</div>`;
+}
 function tabAuj(){const who=st.who;const t=iso(new Date());const ds=audDay();const days=[ds];
   if(st.per!=='jour')return pickBar()+dayStrip(who,ds)+audPeriod(who,ds);
   if(ds>audDefault())return pickBar()+dayStrip(who,ds)+audFuture(who,ds);
@@ -789,7 +808,7 @@ function audFuture(who,ds){const name=PEOPLE.find(p=>p.k===who).n,o=objectives(w
   if(!isOpen(ds))return `<div class="card"><div class="mut">${esc(name)} · ${fd(ds)}</div><h3>Magasin fermé ce jour-là</h3></div>`;
   const off=who!=='magasin'&&!(o.ca>0);
   const kp=(n,v)=>`<div class="kpi"><div class="mut">${n}</div><div class="v">${v}</div><div class="mut">objectif</div></div>`;
-  return `<div class="today"><div class="card"><div class="mut">${esc(name)} · ${fd(ds)} · à venir</div>
+  return `<div class="today"><div class="card"><div class="mut">${esc(name)} · ${fd(ds)} · ${ds===iso(new Date())?'en attente des chiffres':'à venir'}</div>
    ${off?`<h3 style="margin:8px 0">Pas d'objectif ce jour-là</h3><p class="note">${esc(name)} ne travaille pas à Quetigny ${c?'('+esc(planTxt(c))+')':"d'après le planning"}.</p>`:`<div class="big" data-n="${o.ca}">${eur(o.ca)}</div><div class="mut">objectif du jour · 110 % : ${eur(o.ca*1.1)}</div>
    ${who!=='magasin'&&c?`<p style="margin:8px 0">Horaires prévus : <b>${esc(planTxt(c))}</b></p>`:''}`}
    ${who==='magasin'?`<ul class="list" style="margin-top:10px">${TEAM().map(p=>{const po=objectives(p.k,[ds]).ca,pc=planCell(p.k,ds);return `<li><b>${esc(p.n)}</b> · ${po>0?eur(po):'pas d\'objectif'}${pc?' <span class="mut">('+esc(planTxt(pc))+')</span>':''}</li>`}).join('')}</ul>`:''}</div>
@@ -816,7 +835,7 @@ function header(){
   $('#whosum').textContent=PEOPLE.find(p=>p.k===st.who).n+' · '+PERIODS.find(p=>p.k===st.per).n;
   const lab=k=>k==='josephine'&&CFG.joseHugo?'Joséphine':PEOPLE.find(p=>p.k===k).n;
   $('#cwho').innerHTML=PEOPLE.map(p=>`<button class="ccard" data-cwho="${p.k}" aria-pressed="${st.who===p.k}"><span class="av">${p.k==='magasin'?'★':p.n[0]}</span>${esc(lab(p.k))}<small>${p.k==='magasin'?'toute l\'équipe':p.k==='josephine'?'vendeuse':p.k==='james'?'responsable':'vendeur'}</small></button>`).join('');
-  $('#cper').innerHTML=PERIODS.map(p=>`<button class="ccard" data-cper="${p.k}" aria-pressed="${st.per===p.k}">${p.n}<small>${p.k==='jour'?fd(lastData()):p.k==='semaine'?'lundi → dimanche':'le mois en cours'}</small></button>`).join('');
+  $('#cper').innerHTML=PERIODS.map(p=>`<button class="ccard" data-cper="${p.k}" aria-pressed="${st.per===p.k}">${p.n}<small>${p.k==='jour'?fd(calendarDay()):p.k==='semaine'?'lundi → dimanche':monthLabel()}</small></button>`).join('');
   const grp=GRP[st.tab]||'chiffres';LASTT[grp]=st.tab;
   $('#seg').innerHTML=GRPS.map(g=>`<button type="button" data-grp="${g.k}" aria-pressed="${g.k===grp}">${g.n}</button>`).join('');
   document.querySelector('.datebox').hidden=grp!=='chiffres';
@@ -1227,6 +1246,7 @@ addEventListener('resize',()=>{if($('#roam'))roamPos()});
 function render(anim){TB=null;ANIM=!!anim&&!RM.matches;CH={};header();const m=$('#main');ro.disconnect();clearTimeout(NAVT);const dir=DIR;DIR=0;m.classList.remove('leave','dir-l','dir-r');
   const ready=Object.keys(DATA.days).length>0||['reglages','news','planning','avis'].includes(st.tab)||(st.tab==='clients'&&GDB.hasCode());
   m.innerHTML=ready?({auj:tabAuj,bord:tabBord,chron:tabChron,objectifs:tabObjectifs,primes:tabPrimes,avis:tabAvis,equipe:tabEquipe,planning:tabPlanning,news:tabNews,clients:tabClients,reglages:tabReglages})[st.tab]():'<div class="card skel" aria-busy="true"><p>Chargement des chiffres…</p></div>';
+  if(ready&&(st.tab==='auj'||st.tab==='bord'))m.insertAdjacentHTML('afterbegin',salesAfterMonth());
   m.setAttribute('aria-labelledby','tab-'+st.tab);m.classList.remove('enter');
   if(ANIM){void m.offsetWidth;m.classList.add('enter');if(dir)m.classList.add('dir-'+(dir>0?'r':'l'));const cs=m.querySelectorAll('.chart');cs.forEach(c=>c.classList.add('anim'));setTimeout(()=>cs.forEach(c=>c.classList.remove('anim')),2000);countUp()}
   const ds=$('#days'),sel=ds&&ds.querySelector('[aria-pressed=true]');if(sel)ds.scrollLeft=sel.offsetLeft-ds.offsetLeft-(ds.clientWidth-sel.offsetWidth)/2;
@@ -1263,7 +1283,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button,inp
   else if(d.awho){if(st.who!==d.awho)nav(()=>{st.who=d.awho},0)}
   else if(d.aper){if(st.per!==d.aper)nav(()=>{st.per=d.aper},0)}
   else if((b.id==='prev'||b.id==='next')&&st.tab==='auj'){if(st.per==='mois')return;const L=audDays(),i=L.indexOf(audDay())+(b.id==='prev'?-1:1)*(st.per==='semaine'?7:1),j=Math.max(0,Math.min(L.length-1,i));if(L[j]!==audDay())nav(()=>{st.aday=L[j]},b.id==='prev'?-1:1)}
-  else if(b.id==='prev'||b.id==='next'){const s=b.id==='prev'?-1:1;const x=pd(st.date||lastData());const days=monthDays();const step=st.per==='jour'?1:st.per==='semaine'?7:0;if(!step)return;x.setDate(x.getDate()+s*step);let ns=iso(x);if(ns<days[0])ns=days[0];if(ns>days[days.length-1])ns=days[days.length-1];nav(()=>{st.date=ns},s)}
+  else if(b.id==='prev'||b.id==='next'){const s=b.id==='prev'?-1:1;const x=pd(calendarDay(st.date));const days=monthDays();const step=st.per==='jour'?1:st.per==='semaine'?7:0;if(!step)return;x.setDate(x.getDate()+s*step);let ns=iso(x);if(ns<days[0])ns=days[0];if(ns>days[days.length-1])ns=days[days.length-1];nav(()=>{st.date=ns},s)}
   else if(b.id==='undo'){if(UNDO){clearTimeout(UNDO.t);UNDO.restore();UNDO=null;render()}$('#toast').hidden=true}
   else if(d.adel){const id=d.adel,x=AVIS.find(n=>n.id===id);AVIS=AVIS.filter(n=>n.id!==id);render();undoable('Avis supprimé',()=>dbDel('avis/'+id),()=>{if(x)AVIS.push(x)})}
   else if(d.ndel){const id=d.ndel,x=NEWS.find(n=>n.id===id);NEWS=NEWS.filter(n=>n.id!==id);render();undoable('Info supprimée',()=>dbDel('nouveautes/'+id),()=>{if(x){NEWS.push(x);NEWS.sort((a,b)=>(b.t||0)-(a.t||0))}})}
