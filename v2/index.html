@@ -600,11 +600,13 @@ function remainingDays(days){const now=new Date();const t=iso(now);const start=n
   return days.filter(d=>d>=start&&d>ld&&isOpen(d)||(d===t&&d>=start&&isOpen(d)&&d<=ld&&now.getHours()<20))}
 const PAL=[{p:.9,c:'var(--p90)',k:'p90'},{p:.95,c:'var(--p95)',k:'p95'},{p:1,c:'var(--p100)',k:'p100'},{p:1.05,c:'var(--p105)',k:'p105'},{p:1.1,c:'var(--p110)',k:'p110'}];
 function projection(who){const days=monthDays();const ld=lastData();const past=days.filter(d=>d<=ld);
-  const done=agg(who,past).ca;const bPast=past.reduce((s,d)=>s+budget(d),0)*share(who);const ratio=bPast?done/bPast:1;
-  const total=objectives(who,days).ca;const proj=done+days.filter(d=>d>ld).reduce((s,d)=>s+budget(d),0)*share(who)*ratio;
+  // Même répartition quotidienne que les objectifs, y compris lors d'une arrivée en cours de mois.
+  const done=agg(who,past).ca,bPast=bud(who,past);
+  const ratio=bPast?done/bPast:(actif(who,ld)?1:0);
+  const total=objectives(who,days).ca;const proj=done+bud(who,days.filter(d=>d>ld))*ratio;
   return{done,ratio,proj,total}}
 function validation(who,p){const days=monthDays();const ld=lastData();const {ratio,total}=projection(who);const target=total*p;let cum=0;
-  for(const d of days){if(d<=ld){const s=sales(who,d);cum+=s?+s.ca||0:0}else cum+=budget(d)*share(who)*ratio;
+  for(const d of days){if(d<=ld){const s=sales(who,d);cum+=s?+s.ca||0:0}else cum+=budget(d)*shareDay(who,d)*ratio;
     if(cum>=target&&target>0)return{d,deja:d<=ld}}return null}
 /* Repères de performance : blanc = en avance (>= 105 %), champagne = dans les marges (97-105 %), orange = on s'éloigne (90-97 %), rouge = vrai retard (< 90 %) */
 const cls=r=>r>=1.05?'adv':r>=.97?'ok':r>=.9?'warn':'bad';
@@ -1032,7 +1034,7 @@ function histoCard(){if(!HISTO.length)return '';
      <div class="mut" style="margin-top:8px">CA par mois : ${ms.map(m=>`${MN(m)} ${v.by[m]?eur(v.by[m].ca):'–'}`).join(' · ')}</div></div>`).join('')}</div>
    <p class="note">Champagne = au moins 8 % au-dessus de la moyenne de la boutique, rouge = au moins 8 % en dessous (pour la remise, c'est l'inverse). En gras : le meilleur de l'équipe sur la ligne. Seuls les vendeurs qui font au moins 5 % du CA sont affichés.</p></div>`}
 function tabObjectifs(){const days=monthDays();const who=st.who;const a=agg(who,days),o=objectives(who,days);const rd=remainingDays(days).length;const pj=projection(who);
-  const O=CFG.obj;const sh=share(who);
+  const O=CFG.obj;const total=monthBudget(),sh=total?o.ca/total:null;
   const rows=[['CA TTC',a.ca,o.ca,v=>eur(v)],['Tickets',a.tk,o.tk,v=>num(v)],['Packs 10 ml',a.m10,o.m10,v=>num(v)],['Packs 50 ml',a.m50,o.m50,v=>num(v)],['Packs confort',a.cf,o.cf,v=>num(v)],['Gmini',a.gm,o.gm,v=>num(v)],['3 fois sans frais',a.fsf,o.fsf,v=>num(v)],['Méthodes',a.me,o.me,v=>num(v)]];
   return `<div class="card"><h2>Objectifs du mois · ${esc(PEOPLE.find(p=>p.k===who).n)}</h2>
    <p class="mut">Réalisé ${eur(a.ca)} sur ${eur(o.ca)} · projection fin de mois <b>${eur(pj.proj)}</b> (${o.ca?pct(pj.proj/o.ca):'–'}) · ${rd} jour(s) ouvert(s) restant(s)</p>
@@ -1040,7 +1042,7 @@ function tabObjectifs(){const days=monthDays();const who=st.who;const a=agg(who,
    ${rows.map(([n,v,ob,f])=>`<tr><td>${n}</td><td><b>${f(v)}</b></td>${PAL.map(p=>`<td class="${v>=ob*p.p?'ok':''}">${f(ob*p.p)}</td>`).join('')}<td>${v>=ob?'<span class="ok">✓</span>':f(ob-v)}</td><td>${v>=ob||!rd?'–':(n==='CA TTC'?eur((ob-v)/rd):num((ob-v)/rd,1))}</td></tr>`).join('')}
    ${[['Panier moyen',a.pm,O.pm,v=>eur(v,2)],['NAC',a.nac,O.nac,v=>num(v,2)],['Taux de marge',a.mg,O.mg,v=>num(v,1)+' %']].map(([n,v,ob,f])=>`<tr><td>${n}</td><td><b>${f(v)}</b></td>${PAL.map(p=>`<td class="${v>=ob*p.p?'ok':''}">${f(ob*p.p)}</td>`).join('')}<td colspan="2">${v>=ob?'<span class="ok">✓ au-dessus</span>':'manque '+f(ob-v)}</td></tr>`).join('')}
    </tbody></table></div>
-   <p class="note">Base 100 % = budget Centrale Swappy de ${eur(monthBudget())}${sh<1?`, part de ${esc(PEOPLE.find(p=>p.k===who).n)} = ${pct(sh)} (au prorata des heures, réglable)`:''}. Les ratios (PM, NAC, marge) ont la même cible pour tout le monde.</p></div>
+   <p class="note">Base 100 % = budget Centrale Swappy de ${eur(total)}${sh!==null&&sh<1?`, part de ${esc(PEOPLE.find(p=>p.k===who).n)} = ${pct(sh)} (selon les heures et la date d'arrivée)`:''}. Les ratios (PM, NAC, marge) ont la même cible pour tout le monde.</p></div>
    ${weekCard()}
    <div class="card" style="margin-top:14px"><h3>Quand chaque palier est validé (magasin)</h3><ul class="list">${PAL.map(p=>{const v=validation('magasin',p.p);return `<li><span class="dot" style="background:${p.c}"></span><b>${num(p.p*100)} %</b> · ${eur(projection('magasin').total*p.p)} : ${v?(v.deja?`<span class="ok">validé le ${fd(v.d)}</span>`:`au rythme actuel, validé vers le <b>${fd(v.d)}</b>`):'<span class="bad">pas atteint au rythme actuel</span>'}</li>`}).join('')}</ul></div>`}
 function idvBar(v){const t=v.reduce((x,y)=>x+y,0)||1;return `<div style="display:flex;height:14px;border-radius:7px;overflow:hidden;margin:8px 0">${ORD.map(i=>`<span title="${IDV[i].n}" style="width:${v[i]/t*100}%;background:${IDV[i].c}"></span>`).join('')}</div><div class="mut">${ORD.map(i=>`<span class="dot" style="background:${IDV[i].c}"></span>${IDV[i].n} ${num(v[i]/t*100)} %`).join(' · ')}</div><div class="mut" style="margin-top:4px">Gris + Bleu (les plus margés) : <b>${num((v[4]+v[3])/t*100)} %</b> du CA</div>`}
