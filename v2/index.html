@@ -777,26 +777,30 @@ function salesAfterMonth(){
   const a=agg(st.who,[d]),name=PEOPLE.find(p=>p.k===st.who).n;
   return `<div class="alert" role="status">${esc(name)} · ${fd(d)} · <b>${a.nd?'CA '+eur(a.ca):'Aucune donnée'}</b>. Les objectifs affichés concernent ${monthLabel()}.</div>`;
 }
+function noGoalMessage(days){
+  const period=days.length===1?'ce jour-là':'sur cette période';
+  return days.some(isOpen)?'Aucun objectif de chiffre d’affaires '+period+'.':'Magasin fermé '+period+'.';
+}
 function tabAuj(){const who=st.who;const t=iso(new Date());const ds=audDay();const days=[ds];
   if(st.per!=='jour')return pickBar()+dayStrip(who,ds)+audPeriod(who,ds);
   if(ds>audDefault())return pickBar()+dayStrip(who,ds)+audFuture(who,ds);
   const a=agg(who,days),o=objectives(who,days),oh=objectives(who,days,wD(who));const fr=dayFrac(ds,who);const name=PEOPLE.find(p=>p.k===who).n;
   const r=oh.ca?a.ca/oh.ca:(a.ca>0?2:1),lv=cls(r),g=DATA.gen?new Date(DATA.gen):null;const hh=g&&iso(g)===ds?g.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):null;
   const ecart=a.ca-oh.ca,reste=Math.max(0,o.ca-a.ca);
-  const off=who!=='magasin'&&!(o.ca>0);
-  const kp=(n,v,ov,f)=>{const rr=ov?v/ov:0;return `<div class="kpi lvl-${cls(rr)}"><div class="mut">${n}</div><div class="v">${f(v)}</div><div class="mut">obj. ${f(ov)} · <b class="${cls(rr)}">${num(rr*100)} %</b></div><div class="bar"><span style="width:${Math.min(rr,1)*100}%;background:var(--lv)"></span></div></div>`};
-  return `${pickBar()}${dayStrip(who,ds)}${off?'':turboAuj(who,ds,lv,fr>0||a.ca>0)}${off?'':lens(who,days)}<div class="today">
-   <div class="card lvl-${lv}"><div class="mut">${esc(name)} · ${fd(ds)}${ds!==t?(ds===lastData()?' (derniers chiffres)':''):''}</div><div class="big" data-n="${a.ca}">${eur(a.ca)}</div>
-    ${off?`<p class="note">Pas d'objectif ${ds===t?"aujourd'hui":'ce jour-là'} : ${esc(name)} ne travaille pas à Quetigny d'après le planning.</p>`:`<div class="mut">objectif du jour ${eur(o.ca)} · ${o.ca?pct(a.ca/o.ca):'–'} fait</div>
+  const off=!(o.ca>0),details=!off||a.nd>0;
+  const kp=(n,v,ov,f)=>{if(!(ov>0))return kpiCard(n,v,0,null,f);const rr=v/ov;return `<div class="kpi lvl-${cls(rr)}"><div class="mut">${n}</div><div class="v">${f(v)}</div><div class="mut">obj. ${f(ov)} · <b class="${cls(rr)}">${num(rr*100)} %</b></div><div class="bar"><span style="width:${Math.min(rr,1)*100}%;background:var(--lv)"></span></div></div>`};
+  return `${pickBar()}${dayStrip(who,ds)}${off?'':turboAuj(who,ds,lv,fr>0||a.ca>0)}${details?lens(who,days):''}<div class="${off?'':'today'}">
+   <div class="card${off?'':' lvl-'+lv}"><div class="mut">${esc(name)} · ${fd(ds)}${ds!==t?(ds===lastData()?' (derniers chiffres)':''):''}</div><div class="big" data-n="${a.ca}">${eur(a.ca)}</div>
+    ${off?`<p class="note">${noGoalMessage(days)}</p>`:`<div class="mut">objectif du jour ${eur(o.ca)} · ${pct(a.ca/o.ca)} fait</div>
     <div style="margin:10px 0"><span class="status">${LVN[lv]}</span></div>
     <div class="gauge lv" role="img" aria-label="Atteinte ${o.ca?pct(a.ca/o.ca):''}"><div class="fill" style="width:${Math.min(o.ca?a.ca/o.ca:0,1.15)/1.15*100}%"></div><span class="mk" style="left:${100/1.15}%;background:var(--ink)"></span>${fr<1?`<span class="mk" style="left:${fr/1.15*100}%;background:var(--mut)"></span>`:''}</div>
     ${hh&&fr===0?`<p style="margin:6px 0">Pas encore commencé à ${hh} : l'objectif à l'heure démarre avec le service.</p>`:''}${hh&&fr<1&&fr>0?`<p style="margin:6px 0">À ${hh}, on devrait être à <b>${eur(oh.ca)}</b> : <b class="${lv}">${ecart>=0?'+':'−'}${eur(Math.abs(ecart))}</b> ${ecart>=0?"d'avance":'de retard'}.</p>`:''}
     <p style="margin:6px 0">${reste>0?`Reste à faire pour 100 % : <b>${eur(reste)}</b>`:'<b class="adv">Objectif du jour atteint 🎉</b>'}</p>`}
-    ${legend()}</div>
+    ${off?'':legend()}</div>
    <div>${off?'':focusBlock(who,days,'du jour',1).replace('class="today" style="margin-bottom:16px"','style="display:grid;gap:16px"')}</div></div>
-  ${off?'':`<div class="card lvl-${lv}" style="margin-top:16px"><div class="chead"><h3 style="margin:0">La journée heure par heure</h3><span class="mut">touche la courbe pour le détail</span></div>${dayChart('c0',who,ds)}</div>`}
-  ${off?'':`<h2 style="margin-top:22px">L'essentiel du jour</h2><div class="kpis">${kp('Tickets',a.tk,oh.tk,v=>num(v,0))}${kp('Panier moyen',a.pm,o.pm,v=>eur(v,2))}${kp('Articles / ticket',a.nac,o.nac,v=>num(v,2))}${kp('Taux de marge',a.mg,o.mg,v=>num(v,1)+' %')}</div>
-  <p class="note">Objectifs « à l'heure » : objectif du jour × part de la journée écoulée (ouverture 9h30, fermeture 20h15) au moment de la dernière mise à jour des chiffres.</p>`}`}
+  ${details?`<div class="card${off?'':' lvl-'+lv}" style="margin-top:16px"><div class="chead"><h3 style="margin:0">La journée heure par heure</h3><span class="mut">touche la courbe pour le détail</span></div>${dayChart('c0',who,ds)}</div>
+  <h2 style="margin-top:22px">L'essentiel du jour</h2><div class="kpis">${kp('Tickets',a.tk,oh.tk,v=>num(v,0))}${kp('Panier moyen',a.pm,o.pm,v=>eur(v,2))}${kp('Articles / ticket',a.nac,o.nac,v=>num(v,2))}${kp('Taux de marge',a.mg,o.mg,v=>num(v,1)+' %')}</div>`:''}
+  ${off?'':`<p class="note">Objectifs « à l'heure » : objectif du jour × part de la journée écoulée (ouverture 9h30, fermeture 20h15) au moment de la dernière mise à jour des chiffres.</p>`}`}
 
 
 /* ---------- Aujourd'hui : choix personne + période, semaine/mois, jours à venir ---------- */
@@ -811,11 +815,11 @@ function objTable(who,days){const ld=lastData();
    <p class="note">Objectif = budget Centrale du jour, réparti entre les vendeurs au prorata des heures du planning (semaine affichée dans Eurecia) ; les autres semaines, répartition par défaut.</p>`}
 function audFuture(who,ds){const name=PEOPLE.find(p=>p.k===who).n,o=objectives(who,[ds]),c=planCell(who,ds);
   if(!isOpen(ds))return `<div class="card"><div class="mut">${esc(name)} · ${fd(ds)}</div><h3>Magasin fermé ce jour-là</h3></div>`;
-  const off=who!=='magasin'&&!(o.ca>0);
+  const off=!(o.ca>0);
   const kp=(n,v)=>`<div class="kpi"><div class="mut">${n}</div><div class="v">${v}</div><div class="mut">objectif</div></div>`;
   return `<div class="today"><div class="card"><div class="mut">${esc(name)} · ${fd(ds)} · ${ds===iso(new Date())?'en attente des chiffres':'à venir'}</div>
-   ${off?`<h3 style="margin:8px 0">Pas d'objectif ce jour-là</h3><p class="note">${esc(name)} ne travaille pas à Quetigny ${c?'('+esc(planTxt(c))+')':"d'après le planning"}.</p>`:`<div class="big" data-n="${o.ca}">${eur(o.ca)}</div><div class="mut">objectif du jour · 110 % : ${eur(o.ca*1.1)}</div>
-   ${who!=='magasin'&&c?`<p style="margin:8px 0">Horaires prévus : <b>${esc(planTxt(c))}</b></p>`:''}`}
+   ${off?`<h3 style="margin:8px 0">${noGoalMessage([ds])}</h3>`:`<div class="big" data-n="${o.ca}">${eur(o.ca)}</div><div class="mut">objectif du jour · 110 % : ${eur(o.ca*1.1)}</div>`}
+   ${who!=='magasin'&&c?`<p style="margin:8px 0">Horaires prévus : <b>${esc(planTxt(c))}</b></p>`:''}
    ${who==='magasin'?`<ul class="list" style="margin-top:10px">${TEAM().map(p=>{const po=objectives(p.k,[ds]).ca,pc=planCell(p.k,ds);return `<li><b>${esc(p.n)}</b> · ${po>0?eur(po):'pas d\'objectif'}${pc?' <span class="mut">('+esc(planTxt(pc))+')</span>':''}</li>`}).join('')}</ul>`:''}</div>
    ${off?'':`<div class="kpis">${kp('Tickets',num(o.tk,0))}${kp('Panier moyen',eur(o.pm,2))}${kp('Articles / ticket',num(o.nac,2))}${kp('Taux de marge',num(o.mg,1)+' %')}</div>`}</div>
    <h2 style="margin-top:22px">Objectifs de la semaine</h2><div class="card">${objTable(who,(()=>{const k=st.per;st.per='semaine';const r=audPDays(ds);st.per=k;return r})())}</div>`}
@@ -823,14 +827,14 @@ function audPeriod(who,ds){const days=audPDays(ds),ld=lastData(),name=PEOPLE.fin
   const a=agg(who,days),o=objectives(who,days),od=objectives(who,days,wD(who)),rd=remainingDays(days).length;
   const fut=days[0]>ld,r=od.ca?a.ca/od.ca:(a.ca>0?2:1),lv=fut?'ok':cls(r),reste=Math.max(0,o.ca-a.ca),ec=a.ca-od.ca;
   const lab=wk?'semaine du '+fd(days[0])+' au '+fd(days[days.length-1]):pd(days[0]).toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
-  const per=wk?'de la semaine':'du mois';
-  return `${fut?'':lens(who,days)}<div class="today"><div class="card lvl-${lv}"><div class="mut">${esc(name)} · ${esc(lab)}${fut?' · à venir':''}</div><div class="big" data-n="${fut?o.ca:a.ca}">${eur(fut?o.ca:a.ca)}</div>
-   <div class="mut">${fut?`objectif ${per} · 110 % : ${eur(o.ca*1.1)}`:`objectif ${per} ${eur(o.ca)} · 110 % : ${eur(o.ca*1.1)} · ${o.ca?pct(a.ca/o.ca):'–'} fait`}</div>
-   ${fut?`<p class="note">Semaine à venir : les objectifs jour par jour sont plus bas.</p>`:`<div style="margin:10px 0"><span class="status">${LVN[lv]}</span></div>${o.ca?gaugeHTML(a.ca,o.ca,od.ca):''}
+  const per=wk?'de la semaine':'du mois',off=!(o.ca>0);
+  return `${fut?'':lens(who,days)}<div class="${off?'':'today'}"><div class="card${off?'':' lvl-'+lv}"><div class="mut">${esc(name)} · ${esc(lab)}${fut?' · à venir':''}</div><div class="big" data-n="${fut?o.ca:a.ca}">${eur(fut?o.ca:a.ca)}</div>
+   <div class="mut">${off?noGoalMessage(days):fut?`objectif ${per} · 110 % : ${eur(o.ca*1.1)}`:`objectif ${per} ${eur(o.ca)} · 110 % : ${eur(o.ca*1.1)} · ${pct(a.ca/o.ca)} fait`}</div>
+   ${off?'':fut?`<p class="note">Semaine à venir : les objectifs jour par jour sont plus bas.</p>`:`<div style="margin:10px 0"><span class="status">${LVN[lv]}</span></div>${gaugeHTML(a.ca,o.ca,od.ca)}
    ${od.ca&&Math.abs(od.ca-o.ca)>1?`<p style="margin:6px 0">À ce jour, on devrait être à <b>${eur(od.ca)}</b> : <b class="${lv}">${ec>=0?'+':'−'}${eur(Math.abs(ec))}</b> ${ec>=0?"d'avance":'de retard'}.</p>`:''}`}
-   ${fut?'':`<p style="margin:6px 0">${reste>0?`Reste à faire pour 100 % : <b>${eur(reste)}</b>${rd?`, soit <b>${eur(reste/rd)}</b> par jour ouvert restant (${rd} j)`:''}`:'<b class="adv">Objectif '+per+' atteint 🎉</b>'}</p>
+   ${fut||off?'':`<p style="margin:6px 0">${reste>0?`Reste à faire pour 100 % : <b>${eur(reste)}</b>${rd?`, soit <b>${eur(reste/rd)}</b> par jour ouvert restant (${rd} j)`:''}`:'<b class="adv">Objectif '+per+' atteint 🎉</b>'}</p>
    ${legend()}`}</div>
-   <div>${fut?'':focusBlock(who,days,per,1).replace('class="today" style="margin-bottom:16px"','style="display:grid;gap:16px"')}</div></div>
+   <div>${fut||off?'':focusBlock(who,days,per,1).replace('class="today" style="margin-bottom:16px"','style="display:grid;gap:16px"')}</div></div>
    <div class="card" style="margin-top:16px"><div class="chead"><h3 style="margin:0">${wk?'Jour par jour':'Cumul du mois'}</h3><span class="mut">touche le graphique pour le détail</span></div>${wk?weekChart('c0',who,days):cumChart('c0',who)}</div>
    <h2 style="margin-top:22px">Objectifs jour par jour</h2><div class="card">${objTable(who,days)}</div>
    ${fut?'':`<h2 style="margin-top:22px">L'essentiel ${per}</h2>${smallKpis(a,o,objectives(who,days.filter(d=>d<=ld)))}`}`}
@@ -878,10 +882,10 @@ function tabBord(){const P=period();const a=agg(st.who,P.days),o=objectives(st.w
   const n1=st.who==='magasin'&&a.n1?`<div class="mut">N-1 : ${eur(a.n1)} · <b class="${a.ca>=a.n1?'ok':'bad'}">${a.ca>=a.n1?'+':''}${num((a.ca/a.n1-1)*100,1)} %</b></div>`:'';
   const pr=st.per!=='jour'?(()=>{const done=P.days.filter(d=>d<=lastData());const bP=bud(st.who,done);const ratio=bP?a.ca/bP:0;const proj=a.ca+bud(st.who,P.days.filter(d=>d>lastData()))*ratio;
      return `<div class="mut">Projection fin de ${st.per==='mois'?'mois':'semaine'} au rythme actuel : <b>${eur(proj)}</b> (${o.ca?pct(proj/o.ca):'–'})</div>`})():'';
-  const fb=focusBlock(st.who,P.days,st.per==='jour'?'du jour':st.per==='semaine'?'de la semaine':'du mois');
+  const fb=o.ca>0?focusBlock(st.who,P.days,st.per==='jour'?'du jour':st.per==='semaine'?'de la semaine':'du mois'):'';
   return warn+lens(st.who,P.days)+fb+`<section class="hero">
    <div class="card"><div class="mut">${esc(name)} · ${esc(P.label)}</div><div class="big" data-n="${a.ca}">${eur(a.ca)}</div>
-     <div class="mut">objectif Centrale ${eur(o.ca)} · ${o.ca?pct(a.ca/o.ca,1):'–'} fait${st.per!=='jour'&&od.ca&&Math.abs(od.ca-o.ca)>1?` · à date ${eur(od.ca)} → <b class="${cls(a.ca/od.ca)}">${pct(a.ca/od.ca,1)}</b>`:''}</div>${n1}${pr}
+     <div class="mut">${o.ca>0?`objectif Centrale ${eur(o.ca)} · ${pct(a.ca/o.ca,1)} fait`:noGoalMessage(P.days)}${st.per!=='jour'&&od.ca&&Math.abs(od.ca-o.ca)>1?` · à date ${eur(od.ca)} → <b class="${cls(a.ca/od.ca)}">${pct(a.ca/od.ca,1)}</b>`:''}</div>${n1}${o.ca>0?pr:''}
      ${o.ca?gaugeHTML(a.ca,o.ca,objectives(st.who,P.days,wD(st.who)).ca):''}
      ${o.ca?paliersTable(a.ca,o.ca,rd,st.per!=='jour'):''}
      ${st.per!=='jour'&&o.ca?`<p class="note">${rd} jour(s) ouvert(s) restant(s) sur la période.</p>`:''}</div>
