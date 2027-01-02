@@ -599,7 +599,7 @@ function objectives(who,days,w){const b=bud(who,days,w);const f=monthBudget()?b/
 function remainingDays(days){const now=new Date();const t=iso(now);const start=now.getHours()>=20?iso(new Date(now.getFullYear(),now.getMonth(),now.getDate()+1)):t;const ld=lastData();
   return days.filter(d=>d>=start&&d>ld&&isOpen(d)||(d===t&&d>=start&&isOpen(d)&&d<=ld&&now.getHours()<20))}
 /* Objectif visé = budget Centrale × CFG.vise (James, 2/1/2027 : ne viser que le 110 %). Les primes restent calculées sur le budget Centrale. */
-const VIS=()=>+CFG.vise||1,K1=()=>VIS()>1?1:1.1,ALT=()=>VIS()<=1;
+const VIS=()=>CFG.vise==null?1.1:(+CFG.vise||1),K1=()=>VIS()>1?1:1.1,ALT=()=>VIS()<=1;
 const PALV=()=>ALT()?PAL:PAL.filter(p=>p.p===1);
 const PLAB=p=>ALT()?num(p.p*100)+' %':'Objectif';
 const PAL=[{p:.9,c:'var(--p90)',k:'p90'},{p:.95,c:'var(--p95)',k:'p95'},{p:1,c:'var(--p100)',k:'p100'},{p:1.05,c:'var(--p105)',k:'p105'},{p:1.1,c:'var(--p110)',k:'p110'}];
