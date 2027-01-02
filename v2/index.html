@@ -595,9 +595,13 @@ function agg(who,days){const a={ca:0,tk:0,mv:0,ht:0,rem:0,art:0,m10:0,m50:0,cf:0
 const monthBudget=()=>monthDays().reduce((s,d)=>s+budget(d),0);
 function objectives(who,days,w){const b=bud(who,days,w);const f=monthBudget()?b/monthBudget():0;const O=CFG.obj;
   const open=days.filter(isOpen).reduce((s,d)=>s+(budget(d)>0?shareDay(who,d):0)*(w?w(d):1),0);
-  return{ca:b,tk:O.tk*f,pm:O.pm,nac:O.nac,mg:O.mg,m10:O.m10*f,m50:O.m50*f,packs:(O.m10+O.m50)*f,cf:O.cf*f,gm:O.gm*f,fsf:O.fsf*f,me:O.meJour*open}}
+  return{ca:b*VIS(),tk:O.tk*f,pm:O.pm,nac:O.nac,mg:O.mg,m10:O.m10*f,m50:O.m50*f,packs:(O.m10+O.m50)*f,cf:O.cf*f,gm:O.gm*f,fsf:O.fsf*f,me:O.meJour*open}}
 function remainingDays(days){const now=new Date();const t=iso(now);const start=now.getHours()>=20?iso(new Date(now.getFullYear(),now.getMonth(),now.getDate()+1)):t;const ld=lastData();
   return days.filter(d=>d>=start&&d>ld&&isOpen(d)||(d===t&&d>=start&&isOpen(d)&&d<=ld&&now.getHours()<20))}
+/* Objectif visé = budget Centrale × CFG.vise (James, 2/1/2027 : ne viser que le 110 %). Les primes restent calculées sur le budget Centrale. */
+const VIS=()=>+CFG.vise||1,K1=()=>VIS()>1?1:1.1,ALT=()=>VIS()<=1;
+const PALV=()=>ALT()?PAL:PAL.filter(p=>p.p===1);
+const PLAB=p=>ALT()?num(p.p*100)+' %':'Objectif';
 const PAL=[{p:.9,c:'var(--p90)',k:'p90'},{p:.95,c:'var(--p95)',k:'p95'},{p:1,c:'var(--p100)',k:'p100'},{p:1.05,c:'var(--p105)',k:'p105'},{p:1.1,c:'var(--p110)',k:'p110'}];
 function projection(who){const days=monthDays();const ld=lastData();const past=days.filter(d=>d<=ld);
   // Même répartition quotidienne que les objectifs, y compris lors d'une arrivée en cours de mois.
@@ -795,7 +799,7 @@ function tabAuj(){const who=st.who;const t=iso(new Date());const ds=audDay();con
     <div style="margin:10px 0"><span class="status">${LVN[lv]}</span></div>
     <div class="gauge lv" role="img" aria-label="Atteinte ${o.ca?pct(a.ca/o.ca):''}"><div class="fill" style="width:${Math.min(o.ca?a.ca/o.ca:0,1.15)/1.15*100}%"></div><span class="mk" style="left:${100/1.15}%;background:var(--ink)"></span>${fr<1?`<span class="mk" style="left:${fr/1.15*100}%;background:var(--mut)"></span>`:''}</div>
     ${hh&&fr===0?`<p style="margin:6px 0">Pas encore commencé à ${hh} : l'objectif à l'heure démarre avec le service.</p>`:''}${hh&&fr<1&&fr>0?`<p style="margin:6px 0">À ${hh}, on devrait être à <b>${eur(oh.ca)}</b> : <b class="${lv}">${ecart>=0?'+':'−'}${eur(Math.abs(ecart))}</b> ${ecart>=0?"d'avance":'de retard'}.</p>`:''}
-    <p style="margin:6px 0">${reste>0?`Reste à faire pour 100 % : <b>${eur(reste)}</b>`:'<b class="adv">Objectif du jour atteint 🎉</b>'}</p>`}
+    <p style="margin:6px 0">${reste>0?`Reste à faire${ALT()?' pour 100 %':''} : <b>${eur(reste)}</b>`:'<b class="adv">Objectif du jour atteint 🎉</b>'}</p>`}
     ${off?'':legend()}</div>
    <div>${off?'':focusBlock(who,days,'du jour',1).replace('class="today" style="margin-bottom:16px"','style="display:grid;gap:16px"')}</div></div>
   ${details?`<div class="card${off?'':' lvl-'+lv}" style="margin-top:16px"><div class="chead"><h3 style="margin:0">La journée heure par heure</h3><span class="mut">touche la courbe pour le détail</span></div>${dayChart('c0',who,ds)}</div>
@@ -810,15 +814,15 @@ function planCell(who,ds){if(!PLAN||!PLAN.debut||!PLAN.jours)return null;const i
 const planTxt=c=>!c?'':c[1]==='R'?'repos':c[1]==='X'?'autre magasin':String(c[0]);
 const TEAM=()=>PEOPLE.filter(p=>p.k!=='magasin');
 function objTable(who,days){const ld=lastData();
-  return `<div class="scroll"><table><thead><tr><th>Jour</th><th>Objectif</th><th>110 %</th><th>Réalisé</th>${who==='magasin'?TEAM().map(p=>`<th>${esc(p.n)}</th>`).join(''):'<th>Horaires</th>'}</tr></thead><tbody>${days.map(d=>{const o=objectives(who,[d]).ca,x=sales(who,d),v=x?+x.ca||0:0,fut=d>ld,cur=d===audDefault();
-   return `<tr${cur?' class="cur"':''}><td><b>${fd(d)}</b>${cur?'<span class="sub">aujourd\'hui</span>':''}</td><td>${isOpen(d)&&o>0?eur(o):'–'}</td><td>${isOpen(d)&&o>0?eur(o*1.1):'–'}</td><td>${fut?'<span class="mut">à venir</span>':`<b class="${o?cls(v/o):''}">${eur(v)}</b>`}</td>${who==='magasin'?TEAM().map(p=>{const po=objectives(p.k,[d]).ca;return `<td>${po>0?eur(po):'<span class="mut">–</span>'}</td>`}).join(''):`<td>${esc(planTxt(planCell(who,d)))||'<span class="mut">–</span>'}</td>`}</tr>`}).join('')}</tbody></table></div>
-   <p class="note">Objectif = budget Centrale du jour, réparti entre les vendeurs au prorata des heures du planning (semaine affichée dans Eurecia) ; les autres semaines, répartition par défaut.</p>`}
+  return `<div class="scroll"><table><thead><tr><th>Jour</th><th>Objectif</th>${ALT()?'<th>110 %</th>':''}<th>Réalisé</th>${who==='magasin'?TEAM().map(p=>`<th>${esc(p.n)}</th>`).join(''):'<th>Horaires</th>'}</tr></thead><tbody>${days.map(d=>{const o=objectives(who,[d]).ca,x=sales(who,d),v=x?+x.ca||0:0,fut=d>ld,cur=d===audDefault();
+   return `<tr${cur?' class="cur"':''}><td><b>${fd(d)}</b>${cur?'<span class="sub">aujourd\'hui</span>':''}</td><td>${isOpen(d)&&o>0?eur(o):'–'}</td>${ALT()?`<td>${isOpen(d)&&o>0?eur(o*1.1):'–'}</td>`:''}<td>${fut?'<span class="mut">à venir</span>':`<b class="${o?cls(v/o):''}">${eur(v)}</b>`}</td>${who==='magasin'?TEAM().map(p=>{const po=objectives(p.k,[d]).ca;return `<td>${po>0?eur(po):'<span class="mut">–</span>'}</td>`}).join(''):`<td>${esc(planTxt(planCell(who,d)))||'<span class="mut">–</span>'}</td>`}</tr>`}).join('')}</tbody></table></div>
+   <p class="note">Objectif = ${ALT()?'budget Centrale du jour':'objectif du jour du magasin'}, réparti entre les vendeurs au prorata des heures du planning (semaine affichée dans Eurecia) ; les autres semaines, répartition par défaut.</p>`}
 function audFuture(who,ds){const name=PEOPLE.find(p=>p.k===who).n,o=objectives(who,[ds]),c=planCell(who,ds);
   if(!isOpen(ds))return `<div class="card"><div class="mut">${esc(name)} · ${fd(ds)}</div><h3>Magasin fermé ce jour-là</h3></div>`;
   const off=!(o.ca>0);
   const kp=(n,v)=>`<div class="kpi"><div class="mut">${n}</div><div class="v">${v}</div><div class="mut">objectif</div></div>`;
   return `<div class="today"><div class="card"><div class="mut">${esc(name)} · ${fd(ds)} · ${ds===iso(new Date())?'en attente des chiffres':'à venir'}</div>
-   ${off?`<h3 style="margin:8px 0">${noGoalMessage([ds])}</h3>`:`<div class="big" data-n="${o.ca}">${eur(o.ca)}</div><div class="mut">objectif du jour · 110 % : ${eur(o.ca*1.1)}</div>`}
+   ${off?`<h3 style="margin:8px 0">${noGoalMessage([ds])}</h3>`:`<div class="big" data-n="${o.ca}">${eur(o.ca)}</div><div class="mut">objectif du jour${ALT()?` · 110 % : ${eur(o.ca*1.1)}`:''}</div>`}
    ${who!=='magasin'&&c?`<p style="margin:8px 0">Horaires prévus : <b>${esc(planTxt(c))}</b></p>`:''}
    ${who==='magasin'?`<ul class="list" style="margin-top:10px">${TEAM().map(p=>{const po=objectives(p.k,[ds]).ca,pc=planCell(p.k,ds);return `<li><b>${esc(p.n)}</b> · ${po>0?eur(po):'pas d\'objectif'}${pc?' <span class="mut">('+esc(planTxt(pc))+')</span>':''}</li>`}).join('')}</ul>`:''}</div>
    ${off?'':`<div class="kpis">${kp('Tickets',num(o.tk,0))}${kp('Panier moyen',eur(o.pm,2))}${kp('Articles / ticket',num(o.nac,2))}${kp('Taux de marge',num(o.mg,1)+' %')}</div>`}</div>
@@ -829,10 +833,10 @@ function audPeriod(who,ds){const days=audPDays(ds),ld=lastData(),name=PEOPLE.fin
   const lab=wk?'semaine du '+fd(days[0])+' au '+fd(days[days.length-1]):pd(days[0]).toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
   const per=wk?'de la semaine':'du mois',off=!(o.ca>0);
   return `${fut?'':lens(who,days)}<div class="${off?'':'today'}"><div class="card${off?'':' lvl-'+lv}"><div class="mut">${esc(name)} · ${esc(lab)}${fut?' · à venir':''}</div><div class="big" data-n="${fut?o.ca:a.ca}">${eur(fut?o.ca:a.ca)}</div>
-   <div class="mut">${off?noGoalMessage(days):fut?`objectif ${per} · 110 % : ${eur(o.ca*1.1)}`:`objectif ${per} ${eur(o.ca)} · 110 % : ${eur(o.ca*1.1)} · ${pct(a.ca/o.ca)} fait`}</div>
+   <div class="mut">${off?noGoalMessage(days):fut?`objectif ${per}${ALT()?` · 110 % : ${eur(o.ca*1.1)}`:''}`:`objectif ${per} ${eur(o.ca)}${ALT()?` · 110 % : ${eur(o.ca*1.1)}`:''} · ${pct(a.ca/o.ca)} fait`}</div>
    ${off?'':fut?`<p class="note">Semaine à venir : les objectifs jour par jour sont plus bas.</p>`:`<div style="margin:10px 0"><span class="status">${LVN[lv]}</span></div>${gaugeHTML(a.ca,o.ca,od.ca)}
    ${od.ca&&Math.abs(od.ca-o.ca)>1?`<p style="margin:6px 0">À ce jour, on devrait être à <b>${eur(od.ca)}</b> : <b class="${lv}">${ec>=0?'+':'−'}${eur(Math.abs(ec))}</b> ${ec>=0?"d'avance":'de retard'}.</p>`:''}`}
-   ${fut||off?'':`<p style="margin:6px 0">${reste>0?`Reste à faire pour 100 % : <b>${eur(reste)}</b>${rd?`, soit <b>${eur(reste/rd)}</b> par jour ouvert restant (${rd} j)`:''}`:'<b class="adv">Objectif '+per+' atteint 🎉</b>'}</p>
+   ${fut||off?'':`<p style="margin:6px 0">${reste>0?`Reste à faire${ALT()?' pour 100 %':''} : <b>${eur(reste)}</b>${rd?`, soit <b>${eur(reste/rd)}</b> par jour ouvert restant (${rd} j)`:''}`:'<b class="adv">Objectif '+per+' atteint 🎉</b>'}</p>
    ${legend()}`}</div>
    <div>${fut||off?'':focusBlock(who,days,per,1).replace('class="today" style="margin-bottom:16px"','style="display:grid;gap:16px"')}</div></div>
    <div class="card" style="margin-top:16px"><div class="chead"><h3 style="margin:0">${wk?'Jour par jour':'Cumul du mois'}</h3><span class="mut">touche le graphique pour le détail</span></div>${wk?weekChart('c0',who,days):cumChart('c0',who)}</div>
@@ -859,10 +863,10 @@ function header(){
   $('#stamp').textContent=g&&!isNaN(g)?(waiting?'En attente des chiffres du jour · ':'')+'Swappy du '+fd(lastData())+' · dernière collecte le '+g.toLocaleDateString('fr-FR')+' à '+g.toLocaleTimeString('fr-FR'):'Chargement des chiffres…';
 }
 function gaugeHTML(real,obj,ref){const max=1.15;const w=Math.min(real/(obj||1),max)/max*100;const L=cls(real/((ref||obj)||1));
-  return `<div class="gauge lv lvl-${L}" role="img" aria-label="Atteinte ${obj?pct(real/obj):''}"><div class="fill" style="width:${w}%"></div>${PAL.map(p=>`<span class="mk" style="left:${p.p/max*100}%;background:${p.c}"></span>`).join('')}</div>`}
+  return `<div class="gauge lv lvl-${L}" role="img" aria-label="Atteinte ${obj?pct(real/obj):''}"><div class="fill" style="width:${w}%"></div>${PALV().map(p=>`<span class="mk" style="left:${p.p/max*100}%;background:${p.c}"></span>`).join('')}</div>`}
 function paliersTable(real,obj,rd,full){
-  return `<div class="scroll"><table><thead><tr><th>Palier</th><th>Objectif</th><th>Reste à faire</th>${full?'<th>Par jour restant</th>':''}</tr></thead><tbody>${PAL.map(p=>{const t=obj*p.p,r=t-real;
-   return `<tr><td><span class="dot" style="background:${p.c}"></span>${num(p.p*100)} %</td><td>${eur(t)}</td><td class="${r<=0?'ok':''}">${r<=0?'✓ atteint':eur(r)}</td>${full?`<td>${r<=0?'–':rd?eur(r/rd):'–'}</td>`:''}</tr>`}).join('')}</tbody></table></div>`}
+  return `<div class="scroll"><table><thead><tr><th>Palier</th><th>Objectif</th><th>Reste à faire</th>${full?'<th>Par jour restant</th>':''}</tr></thead><tbody>${PALV().map(p=>{const t=obj*p.p,r=t-real;
+   return `<tr><td><span class="dot" style="background:${p.c}"></span>${PLAB(p)}</td><td>${eur(t)}</td><td class="${r<=0?'ok':''}">${r<=0?'✓ atteint':eur(r)}</td>${full?`<td>${r<=0?'–':rd?eur(r/rd):'–'}</td>`:''}</tr>`}).join('')}</tbody></table></div>`}
 function kpiCard(n,v,o,od,fv,fo){fo=fo||fv;const ref=od??o;const r=ref?v/ref:0;
   return `<div class="kpi"><div class="mut">${n}</div><div class="v">${fv(v)}</div><div class="mut">obj. ${o?fo(o):'–'}${od!=null&&Math.abs(od-o)>.01?` · à date ${fo(od)}`:''}${ref?` · <b class="${cls(r)}">${num(r*100)} %</b>`:''}</div>${ref?`<div class="bar"><span style="width:${Math.min(r,1)*100}%;background:${col(r)}"></span></div>`:''}</div>`}
 function smallKpis(a,o,od){const f0=v=>num(v,0),f1=v=>num(v,1);
@@ -964,13 +968,13 @@ function cumChart(id,who){
     const area=ri.length>1?pathOf(ri,X,Y)+`L${X(ri.length-1).toFixed(1)} ${Y(0)}L${X(0)} ${Y(0)}Z`:'';
     const svg=`<defs><linearGradient id="gd${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--coral)" stop-opacity=".28"/><stop offset="1" style="stop-color:var(--coral)" stop-opacity="0"/></linearGradient></defs>${gridY(W,L,R,Y,max)}
       ${[0,9,19,days.length-1].map(i=>`<text x="${X(i).toFixed(1)}" y="${H-6}" text-anchor="middle" class="ax">${pd(days[i]).getDate()}</text>`).join('')}
-      <path d="${pathOf(b.map((v,i)=>[i,v*1.1]),X,Y)}" class="o110"/><path d="${pathOf(b.map((v,i)=>[i,v]),X,Y)}" class="o100"/>
+      ${ALT()?`<path d="${pathOf(b.map((v,i)=>[i,v*1.1]),X,Y)}" class="o110"/>`:''}<path d="${pathOf(b.map((v,i)=>[i,v]),X,Y)}" class="o100"/>
       ${pp.length>1?`<path d="${pathOf(pp,X,Y)}" class="proj"/>`:''}${area?`<path d="${area}" fill="url(#gd${id})" class="area"/><path d="${pathOf(ri,X,Y)}" class="real draw" pathLength="1" style="--lv:var(--coral)"/>`:''}
       ${r.length?`<circle cx="${X(r.length-1).toFixed(1)}" cy="${Y(r[r.length-1]).toFixed(1)}" r="5.5" class="dotnow" style="--lv:var(--coral)"/>`:''}`;
     return{svg,xs:days.map((_,i)=>X(i)),ys:days.map((_,i)=>Y(i<r.length?r[i]:(p[i-r.length]||[0,b[i]])[1])),start:Math.max(0,r.length-1),
-      tip:i=>`<b>${fd(days[i])}</b><br>${i<r.length?'Cumul réalisé <b>'+eur(r[i])+'</b>':'Projection '+eur((p[i-r.length]||[0,0])[1])}<br>Objectif ${eur(b[i])} · 110 % ${eur(b[i]*1.1)}`}},
+      tip:i=>`<b>${fd(days[i])}</b><br>${i<r.length?'Cumul réalisé <b>'+eur(r[i])+'</b>':'Projection '+eur((p[i-r.length]||[0,0])[1])}<br>Objectif ${eur(b[i])}${ALT()?` · 110 % ${eur(b[i]*1.1)}`:''}`}},
     'Cumul du chiffre d\'affaires du mois comparé aux objectifs 100 % et 110 %',
-    '<span style="--lv:var(--trace)">réalisé</span><span style="--lv:var(--p100)">100 %</span><span style="--lv:var(--p110)">110 %</span><span style="--lv:var(--mut)">projection</span>')}
+    (ALT()?'<span style="--lv:var(--trace)">réalisé</span><span style="--lv:var(--p100)">100 %</span><span style="--lv:var(--p110)">110 %</span><span style="--lv:var(--mut)">projection</span>':'<span style="--lv:var(--trace)">réalisé</span><span style="--lv:var(--p100)">objectif</span><span style="--lv:var(--mut)">projection</span>'))}
 function bordChart(P){const who=st.who;
   if(st.per==='jour'){const ds=P.days[0],a=agg(who,[ds]),oh=objectives(who,[ds],wD(who)).ca,lv=cls(oh?a.ca/oh:(a.ca>0?2:1));
     return `<div class="card lvl-${lv}"><div class="chead"><h3 style="margin:0">La journée heure par heure</h3><span class="mut">touche pour le détail</span></div>${dayChart('c1',who,ds)}</div>`}
@@ -1007,13 +1011,13 @@ function weekCard(){const W=monthWeeks(),ld=lastData(),t=iso(new Date()),mode=st
   let body;
   if(mode==='boutique'){
     body=`<div class="scroll"><table class="wk"><thead><tr><th>Semaine</th><th>Objectif CA</th><th>Réalisé</th><th>Tickets</th><th>Packs</th><th>Gmini</th><th>3 fois</th><th>Méthodes</th></tr></thead><tbody>${W.map(w=>{const o=objectives('magasin',w),r=real('magasin',w),cur=w.includes(t);
-      return `<tr${cur?' class="cur"':''}><td><b>${weekLabel(w)}</b>${cur?'<span class="sub">en cours</span>':''}</td><td><b>${eur(o.ca)}</b><span class="sub">110 % : ${eur(o.ca*1.1)}</span></td><td>${r?`<b class="${r.o.ca?cls(r.a.ca/r.o.ca):''}">${eur(r.a.ca)}</b><span class="sub">${r.o.ca?pct(r.a.ca/r.o.ca)+' de l\'objectif à date':''}</span>`:'<span class="mut">–</span>'}</td><td>${num(o.tk)}${r?`<span class="sub">fait ${num(r.a.tk)}</span>`:''}</td><td>${num(o.packs)}${r?`<span class="sub">fait ${num(r.a.packs)}</span>`:''}</td><td>${num(o.gm,1)}${r?`<span class="sub">fait ${num(r.a.gm)}</span>`:''}</td><td>${num(o.fsf,1)}${r?`<span class="sub">fait ${num(r.a.fsf)}</span>`:''}</td><td>${num(o.me)}${r?`<span class="sub">fait ${num(r.a.me)}</span>`:''}</td></tr>`}).join('')}</tbody></table></div>`;
+      return `<tr${cur?' class="cur"':''}><td><b>${weekLabel(w)}</b>${cur?'<span class="sub">en cours</span>':''}</td><td><b>${eur(o.ca)}</b>${ALT()?`<span class="sub">110 % : ${eur(o.ca*1.1)}</span>`:''}</td><td>${r?`<b class="${r.o.ca?cls(r.a.ca/r.o.ca):''}">${eur(r.a.ca)}</b><span class="sub">${r.o.ca?pct(r.a.ca/r.o.ca)+' de l\'objectif à date':''}</span>`:'<span class="mut">–</span>'}</td><td>${num(o.tk)}${r?`<span class="sub">fait ${num(r.a.tk)}</span>`:''}</td><td>${num(o.packs)}${r?`<span class="sub">fait ${num(r.a.packs)}</span>`:''}</td><td>${num(o.gm,1)}${r?`<span class="sub">fait ${num(r.a.gm)}</span>`:''}</td><td>${num(o.fsf,1)}${r?`<span class="sub">fait ${num(r.a.fsf)}</span>`:''}</td><td>${num(o.me)}${r?`<span class="sub">fait ${num(r.a.me)}</span>`:''}</td></tr>`}).join('')}</tbody></table></div>`;
   }else{
     body=`<div class="scroll"><table class="wk"><thead><tr><th>Semaine</th>${V.map(k=>`<th>${PEOPLE.find(p=>p.k===k).n}</th>`).join('')}<th>Boutique</th></tr></thead><tbody>${W.map(w=>{const cur=w.includes(t);
       return `<tr${cur?' class="cur"':''}><td><b>${weekLabel(w)}</b>${cur?'<span class="sub">en cours</span>':''}</td>${[...V,'magasin'].map(k=>{const o=objectives(k,w),r=real(k,w);return `<td><b>${eur(o.ca)}</b><span class="sub">${num(o.tk)} tickets · ${num(o.packs)} packs</span>${r?`<span class="sub ${r.o.ca?cls(r.a.ca/r.o.ca):''}" style="opacity:1;font-weight:700">fait ${eur(r.a.ca)}${r.o.ca?' · '+pct(r.a.ca/r.o.ca):''}</span>`:''}</td>`}).join('')}</tr>`}).join('')}
-      <tr><td><b>Mois</b></td>${[...V,'magasin'].map(k=>`<td><b>${eur(objectives(k,monthDays()).ca)}</b><span class="sub">110 % : ${eur(objectives(k,monthDays()).ca*1.1)}</span></td>`).join('')}</tr></tbody></table></div>`;
+      <tr><td><b>Mois</b></td>${[...V,'magasin'].map(k=>`<td><b>${eur(objectives(k,monthDays()).ca)}</b>${ALT()?`<span class="sub">110 % : ${eur(objectives(k,monthDays()).ca*1.1)}</span>`:''}</td>`).join('')}</tr></tbody></table></div>`;
   }
-  return `<div class="card" style="margin-top:14px">${head}${body}<p class="note">Semaines du lundi au dimanche, objectif à 100 % = budget Centrale. ${mode==='vendeurs'?'Part de chacun = ses heures du planning quand il est chargé (semaine en cours), sinon ses heures de contrat (Réglages). ':''}Couleur du réalisé : comparé à l'objectif des jours déjà passés.</p></div>`}
+  return `<div class="card" style="margin-top:14px">${head}${body}<p class="note">Semaines du lundi au dimanche, ${ALT()?'objectif à 100 % = budget Centrale.':'objectif du magasin.'} ${mode==='vendeurs'?'Part de chacun = ses heures du planning quand il est chargé (semaine en cours), sinon ses heures de contrat (Réglages). ':''}Couleur du réalisé : comparé à l'objectif des jours déjà passés.</p></div>`}
 /* ---------- Qui vend quoi : mois précédents (Vigie par vendeur) ---------- */
 function hRatios(x){const ht=x.mg>0?x.mv/(x.mg/100):0,t=x.tk||1,iv=(x.idv||[]).reduce((a,b)=>a+b,0)||1;return{ca:x.ca,tk:x.tk,pm:x.tk?x.ca/x.tk:0,nac:x.tk?x.art/x.tk:0,mg:ht?x.mv/ht*100:0,m10:x.m10/t*100,m50:x.m50/t*100,cf:x.cf/t*100,gm:x.gm/t*100,fsf:x.fsf/t*100,me:x.me/t*100,hi:((x.idv||[])[3]+(x.idv||[])[4])/iv*100,rem:x.ca?x.rem/x.ca*100:0}}
 function hSum(L){const a={ca:0,tk:0,mv:0,rem:0,art:0,m10:0,m50:0,cf:0,gm:0,fsf:0,me:0,idv:[0,0,0,0,0],ht:0};for(const x of L){for(const k of ['ca','tk','mv','rem','art','m10','m50','cf','gm','fsf','me'])a[k]+=+x[k]||0;(x.idv||[]).forEach((v,i)=>a.idv[i]+=+v||0);if(x.mg>0)a.ht+=x.mv/(x.mg/100)}a.mg=a.ht?a.mv/a.ht*100:0;return a}
@@ -1038,17 +1042,17 @@ function histoCard(){if(!HISTO.length)return '';
      <div class="mut" style="margin-top:8px">CA par mois : ${ms.map(m=>`${MN(m)} ${v.by[m]?eur(v.by[m].ca):'–'}`).join(' · ')}</div></div>`).join('')}</div>
    <p class="note">Champagne = au moins 8 % au-dessus de la moyenne de la boutique, rouge = au moins 8 % en dessous (pour la remise, c'est l'inverse). En gras : le meilleur de l'équipe sur la ligne. Seuls les vendeurs qui font au moins 5 % du CA sont affichés.</p></div>`}
 function tabObjectifs(){const days=monthDays();const who=st.who;const a=agg(who,days),o=objectives(who,days);const rd=remainingDays(days).length;const pj=projection(who);
-  const O=CFG.obj;const total=monthBudget(),sh=total?o.ca/total:null;
+  const O=CFG.obj;const total=monthBudget(),sh=total?o.ca/VIS()/total:null;
   const rows=[['CA TTC',a.ca,o.ca,v=>eur(v)],['Tickets',a.tk,o.tk,v=>num(v)],['Packs 10 ml',a.m10,o.m10,v=>num(v)],['Packs 50 ml',a.m50,o.m50,v=>num(v)],['Packs confort',a.cf,o.cf,v=>num(v)],['Gmini',a.gm,o.gm,v=>num(v)],['3 fois sans frais',a.fsf,o.fsf,v=>num(v)],['Méthodes',a.me,o.me,v=>num(v)]];
   return `<div class="card"><h2>Objectifs du mois · ${esc(PEOPLE.find(p=>p.k===who).n)}</h2>
    <p class="mut">Réalisé ${eur(a.ca)} sur ${eur(o.ca)} · projection fin de mois <b>${eur(pj.proj)}</b> (${o.ca?pct(pj.proj/o.ca):'–'}) · ${rd} jour(s) ouvert(s) restant(s)</p>
-   <div class="scroll"><table><thead><tr><th>Indicateur</th><th>Réalisé</th>${PAL.map(p=>`<th><span class="dot" style="background:${p.c}"></span>${num(p.p*100)} %</th>`).join('')}<th>Reste à 100 %</th><th>Par jour</th></tr></thead><tbody>
-   ${rows.map(([n,v,ob,f])=>`<tr><td>${n}</td><td><b>${f(v)}</b></td>${PAL.map(p=>`<td class="${v>=ob*p.p?'ok':''}">${f(ob*p.p)}</td>`).join('')}<td>${v>=ob?'<span class="ok">✓</span>':f(ob-v)}</td><td>${v>=ob||!rd?'–':(n==='CA TTC'?eur((ob-v)/rd):num((ob-v)/rd,1))}</td></tr>`).join('')}
-   ${[['Panier moyen',a.pm,O.pm,v=>eur(v,2)],['NAC',a.nac,O.nac,v=>num(v,2)],['Taux de marge',a.mg,O.mg,v=>num(v,1)+' %']].map(([n,v,ob,f])=>`<tr><td>${n}</td><td><b>${f(v)}</b></td>${PAL.map(p=>`<td class="${v>=ob*p.p?'ok':''}">${f(ob*p.p)}</td>`).join('')}<td colspan="2">${v>=ob?'<span class="ok">✓ au-dessus</span>':'manque '+f(ob-v)}</td></tr>`).join('')}
+   <div class="scroll"><table><thead><tr><th>Indicateur</th><th>Réalisé</th>${PALV().map(p=>`<th><span class="dot" style="background:${p.c}"></span>${PLAB(p)}</th>`).join('')}<th>Reste${ALT()?' à 100 %':''}</th><th>Par jour</th></tr></thead><tbody>
+   ${rows.map(([n,v,ob,f])=>`<tr><td>${n}</td><td><b>${f(v)}</b></td>${PALV().map(p=>`<td class="${v>=ob*p.p?'ok':''}">${f(ob*p.p)}</td>`).join('')}<td>${v>=ob?'<span class="ok">✓</span>':f(ob-v)}</td><td>${v>=ob||!rd?'–':(n==='CA TTC'?eur((ob-v)/rd):num((ob-v)/rd,1))}</td></tr>`).join('')}
+   ${[['Panier moyen',a.pm,O.pm,v=>eur(v,2)],['NAC',a.nac,O.nac,v=>num(v,2)],['Taux de marge',a.mg,O.mg,v=>num(v,1)+' %']].map(([n,v,ob,f])=>`<tr><td>${n}</td><td><b>${f(v)}</b></td>${PALV().map(p=>`<td class="${v>=ob*p.p?'ok':''}">${f(ob*p.p)}</td>`).join('')}<td colspan="2">${v>=ob?'<span class="ok">✓ au-dessus</span>':'manque '+f(ob-v)}</td></tr>`).join('')}
    </tbody></table></div>
-   <p class="note">Base 100 % = budget Centrale Swappy de ${eur(total)}${sh!==null&&sh<1?`, part de ${esc(PEOPLE.find(p=>p.k===who).n)} = ${pct(sh)} (selon les heures et la date d'arrivée)`:''}. Les ratios (PM, NAC, marge) ont la même cible pour tout le monde.</p></div>
+   <p class="note">${ALT()?`Base 100 % = budget Centrale Swappy de ${eur(total)}`:`Objectif du mois : ${eur(total*VIS())}`}${sh!==null&&sh<1?`, part de ${esc(PEOPLE.find(p=>p.k===who).n)} = ${pct(sh)} (selon les heures et la date d'arrivée)`:''}. Les ratios (PM, NAC, marge) ont la même cible pour tout le monde.</p></div>
    ${weekCard()}
-   <div class="card" style="margin-top:14px"><h3>Quand chaque palier est validé (magasin)</h3><ul class="list">${PAL.map(p=>{const v=validation('magasin',p.p);return `<li><span class="dot" style="background:${p.c}"></span><b>${num(p.p*100)} %</b> · ${eur(projection('magasin').total*p.p)} : ${v?(v.deja?`<span class="ok">validé le ${fd(v.d)}</span>`:`au rythme actuel, validé vers le <b>${fd(v.d)}</b>`):'<span class="bad">pas atteint au rythme actuel</span>'}</li>`}).join('')}</ul></div>`}
+   <div class="card" style="margin-top:14px"><h3>Quand chaque palier est validé (magasin)</h3><ul class="list">${PALV().map(p=>{const v=validation('magasin',p.p);return `<li><span class="dot" style="background:${p.c}"></span><b>${PLAB(p)}</b> · ${eur(projection('magasin').total*p.p)} : ${v?(v.deja?`<span class="ok">validé le ${fd(v.d)}</span>`:`au rythme actuel, validé vers le <b>${fd(v.d)}</b>`):'<span class="bad">pas atteint au rythme actuel</span>'}</li>`}).join('')}</ul></div>`}
 function idvBar(v){const t=v.reduce((x,y)=>x+y,0)||1;return `<div style="display:flex;height:14px;border-radius:7px;overflow:hidden;margin:8px 0">${ORD.map(i=>`<span title="${IDV[i].n}" style="width:${v[i]/t*100}%;background:${IDV[i].c}"></span>`).join('')}</div><div class="mut">${ORD.map(i=>`<span class="dot" style="background:${IDV[i].c}"></span>${IDV[i].n} ${num(v[i]/t*100)} %`).join(' · ')}</div><div class="mut" style="margin-top:4px">Gris + Bleu (les plus margés) : <b>${num((v[4]+v[3])/t*100)} %</b> du CA</div>`}
 function tabPrimes(){const days=monthDays();const ld=lastData();const P=CFG.primes;
   const ppl=VEND;
@@ -1068,17 +1072,17 @@ function tabPrimes(){const days=monthDays();const ld=lastData();const P=CFG.prim
   <div class="row" style="margin-top:12px"><button class="btn ghost" data-lockall="1">Verrouiller</button>${boss?'':'<span class="mut">Tu vois seulement ta prime.</span>'}</div>
   ${boss?'':'<!--'}<div class="card" style="margin-top:14px"><h3>Magasin</h3><p>Guelte totale à date : <b>${eur(m.gu,2)}</b> · taux moyen ${m.ca?num(m.gu/m.ca*100,2):0} %</p>${idvBar(m.idv)}
    <p class="note">La guelte s'acquiert à chaque vente et se calcule sur le mois clos. Pour l'augmenter : orienter vers les références Bleu (2,2 %) et Vert (1,3 %).</p></div>${boss?'':'-->'}
-  ${anyP?`<div class="card" style="margin-top:14px"><h3>Barème de la prime chiffre d'affaires (brut)</h3><p class="mut">Calculé sur le CA du magasin par rapport à l'objectif du mois. Seul le palier le plus haut atteint compte.</p><table class="ptab"><thead><tr><th>Palier</th><th>Vendeur</th><th>Resp.</th><th>Où on en est</th></tr></thead><tbody>${PAL.map(p=>{const v=validation('magasin',p.p);return `<tr><td><span class="dot" style="background:${p.c}"></span>${num(p.p*100)} %</td><td>${eur(+P[p.k]||0)}</td><td>${eur((+P[p.k]||0)*respMult())}</td><td>${v?(v.deja?'<span class="ok">validé le '+fd(v.d)+'</span>':'vers le '+fd(v.d)):'<span class="bad">pas atteint au rythme actuel</span>'}</td></tr>`}).join('')}</tbody></table><p class="note">Prime panier moyen : ${eur(+P.bonusPM||0)} brut si le panier moyen du mois atteint ${eur(pmSeuil(),2)}. Elle n'est pas doublée pour le responsable.</p></div>`:''}`}
+  ${anyP?`<div class="card" style="margin-top:14px"><h3>Barème de la prime chiffre d'affaires (brut)</h3><p class="mut">Calculé sur le CA du magasin par rapport à l'objectif du mois. Seul le palier le plus haut atteint compte.</p><table class="ptab"><thead><tr><th>Palier</th><th>Vendeur</th><th>Resp.</th><th>Où on en est</th></tr></thead><tbody>${PAL.map(p=>{const v=validation('magasin',p.p/VIS());return `<tr><td><span class="dot" style="background:${p.c}"></span>${num(p.p*100)} %</td><td>${eur(+P[p.k]||0)}</td><td>${eur((+P[p.k]||0)*respMult())}</td><td>${v?(v.deja?'<span class="ok">validé le '+fd(v.d)+'</span>':'vers le '+fd(v.d)):'<span class="bad">pas atteint au rythme actuel</span>'}</td></tr>`}).join('')}</tbody></table><p class="note">Prime panier moyen : ${eur(+P.bonusPM||0)} brut si le panier moyen du mois atteint ${eur(pmSeuil(),2)}. Elle n'est pas doublée pour le responsable.</p></div>`:''}`}
 const respMult=()=>+CFG.primes.respMult||1;
 const pmSeuil=()=>+CFG.pmSeuil||+(CFG.obj&&CFG.obj.pm)||0;
 function primeDetail(w){const P=CFG.primes,days=monthDays(),{done,total,proj}=projection('magasin');
   const mult=w==='james'?respMult():1,pal=r=>PAL.filter(p=>r>=p.p-1e-9).pop();
-  const rN=total?done/total:0,rP=total?Math.max(done,proj)/total:0,pN=pal(rN),pP=pal(rP);
+  const tC=total/VIS(),rN=tC?done/tC:0,rP=tC?Math.max(done,proj)/tC:0,pN=pal(rN),pP=pal(rP);
   const caN=pN?(+P[pN.k]||0)*mult:0,caP=pP?(+P[pP.k]||0)*mult:0;
   const a=agg(w,days),sd=pmSeuil(),mt=+P.bonusPM||0,ok=sd>0&&a.pm>=sd,pm=ok?mt:0;
   const lab=x=>x?num(x.p*100)+' %':'aucun palier';
   return `<details class="pdet" style="margin-top:10px" open><summary><b>Détail de la prime (brut)</b></summary><table class="ptab"><tbody>
-   <tr><td>CA du magasin</td><td>${eur(done)} sur ${eur(total)} · <b class="${cls(rN)}">${pct(rN)}</b></td></tr>
+   <tr><td>CA du magasin</td><td>${eur(done)} sur ${eur(tC)}${ALT()?'':' (budget Centrale)'} · <b class="${cls(rN)}">${pct(rN)}</b></td></tr>
    <tr><td>Prime CA à date${mult>1?' (responsable ×'+num(mult)+')':''}</td><td>${lab(pN)} → <b>${eur(caN)}</b></td></tr>
    <tr><td>Prime CA estimée fin de mois</td><td>${lab(pP)} (${pct(rP)}) → <b>${eur(caP)}</b></td></tr>
    <tr><td>Prime panier moyen</td><td>PM ${eur(a.pm,2)} pour ${eur(sd,2)} → ${ok?`<b class="ok">${eur(mt)}</b>`:`<span class="bad">0 €, manque ${eur(Math.max(0,sd-a.pm),2)} par ticket</span>`}</td></tr>
@@ -1134,8 +1138,8 @@ function mailText(sel,withK){const P={days:(()=>{const x=pd(lastData());const do
   let s='Coucou la team ! 👋\n\n';
   if(sel.length){s+='📣 Les nouveautés\n';for(const n of sel)s+='• '+n.titre+(n.texte?' : '+n.texte:'')+(n.action?' 👉 '+n.action:'')+'\n';s+='\n'}
   if(withK){const a=agg('magasin',monthDays()),o=objectives('magasin',monthDays());const pj=projection('magasin');
-    s+='📊 Où on en est ce mois-ci\n• CA : '+eur(a.ca)+' sur '+eur(o.ca*1.1)+' visés ('+num(a.ca/(o.ca*1.1)*100)+' %)\n• Panier moyen : '+eur(a.pm,2)+' (objectif '+eur(o.pm*1.1,2)+')\n• Packs 10+50 ml : '+num(a.packs)+' · Gmini : '+num(a.gm)+' · 3 fois sans frais : '+num(a.fsf)+'\n';
-    const rest=o.ca*1.1-a.ca,rd=remainingDays(monthDays()).length;if(rest>0&&rd)s+='🎯 Reste '+eur(rest)+' à aller chercher, soit '+eur(rest/rd)+' par jour.\n';s+='\n'}
+    s+='📊 Où on en est ce mois-ci\n• CA : '+eur(a.ca)+' sur '+eur(o.ca*K1())+' visés ('+num(a.ca/(o.ca*K1())*100)+' %)\n• Panier moyen : '+eur(a.pm,2)+' (objectif '+eur(o.pm*K1(),2)+')\n• Packs 10+50 ml : '+num(a.packs)+' · Gmini : '+num(a.gm)+' · 3 fois sans frais : '+num(a.fsf)+'\n';
+    const rest=o.ca*K1()-a.ca,rd=remainingDays(monthDays()).length;if(rest>0&&rd)s+='🎯 Reste '+eur(rest)+' à aller chercher, soit '+eur(rest/rd)+' par jour.\n';s+='\n'}
   s+='⭐ Un bon échange avec un client ? On lui propose un avis Google !\n\nBonne journée et bonnes ventes ! 🌟\nJames';return s}
 const CATC={'Alerte produit':'var(--coral)','Nouveauté produit':'#dfbb90','Info réseau':'#2f6bff','Avancement':'var(--wood)','Info équipe':'var(--neon)','Opération commerciale':'#f2b400'};
 const ICO={'Alerte produit':'<svg viewBox="0 0 48 48" width="56" height="56"><path d="M24 5 45 42H3Z" fill="#e30613"/><rect x="22" y="17" width="4" height="14" rx="2" fill="#fff"/><circle cx="24" cy="36" r="2.4" fill="#fff"/></svg>','Info réseau':'<svg viewBox="0 0 48 48" width="56" height="56"><rect x="4" y="10" width="40" height="28" rx="6" fill="#2f6bff"/><path d="M12 20h24M12 27h16" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>'};
